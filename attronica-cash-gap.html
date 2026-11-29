@@ -1,0 +1,987 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="color-scheme" content="light" />
+<title>The Cash Gap — Try the Levers</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #f4f6f9;
+    --ink: #0f172a;
+    --muted: #64748b;
+    --line: #e5e7eb;
+    --line-strong: #cbd5e1;
+    --blue: #2563eb;
+    --blue-soft: rgba(37, 99, 235, 0.12);
+    --blue-tint: #eff6ff;
+    --cream: #fef9ed;
+    --cream-line: #f4e9c5;
+    --coral: #ef4444;
+    --coral-soft: rgba(239, 68, 68, 0.18);
+    --coral-deep: #b91c1c;
+    --green: #16a34a;
+    --green-soft: rgba(22, 163, 74, 0.15);
+    --amber: #d97706;
+    --amber-soft: rgba(217, 119, 6, 0.15);
+  }
+
+  body {
+    font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    padding: 24px;
+    line-height: 1.5;
+  }
+
+  .container { max-width: 1200px; margin: 0 auto; }
+
+  /* Header */
+  header {
+    background: white;
+    padding: 24px 28px;
+    border-radius: 12px 12px 0 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  header h1 {
+    font-size: 24px;
+    font-weight: 700;
+    color: var(--ink);
+    margin-bottom: 6px;
+  }
+
+  header .subtitle {
+    color: var(--muted);
+    font-size: 14px;
+    max-width: 740px;
+  }
+
+  /* Main hero: graph on top, sliders on right */
+  .hero {
+    background: white;
+    padding: 24px 28px 20px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 320px;
+    gap: 24px;
+    align-items: start;
+  }
+
+  /* Timeline (graph) — visual hero */
+  .timeline-wrap {
+    background: #fafbfc;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 24px 20px 16px;
+    min-width: 0;
+  }
+
+  /* On narrow screens the chart scrolls inside its own box, not the page (WCAG 1.4.10) */
+  .timeline-scroll {
+    overflow-x: auto;
+    /* room for labels that sit past the chart edges, as before */
+    padding: 16px 36px 4px 20px;
+    margin: -16px -36px -4px -20px;
+  }
+  @media (max-width: 560px) {
+    .timeline-scroll { padding: 16px 12px 4px; margin: -16px -12px -4px; }
+  }
+  .timeline-scroll:focus-visible {
+    outline: 2px solid #1d4ed8;
+    outline-offset: 2px;
+  }
+
+  h1, h2 { margin: 0; }
+
+  .timeline-title {
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--ink);
+    margin-bottom: 4px;
+    line-height: 1.5;
+  }
+
+  .timeline-subtitle {
+    font-size: 12px;
+    color: var(--muted);
+    margin-bottom: 18px;
+  }
+
+  .timeline-svg-wrap {
+    width: 100%;
+    min-width: 540px;
+  }
+  @media (max-width: 560px) {
+    .timeline-svg-wrap { min-width: 480px; }
+  }
+
+  svg.timeline {
+    width: 100%;
+    height: 260px;
+    display: block;
+    overflow: visible;
+  }
+
+  .axis-line { stroke: #cbd5e1; stroke-width: 1.5; }
+  .axis-tick { stroke: #cbd5e1; stroke-width: 1; }
+  .axis-text {
+    fill: var(--muted);
+    font-size: 10px;
+    font-family: "JetBrains Mono", monospace;
+    text-anchor: middle;
+  }
+  .axis-end-text {
+    fill: var(--muted);
+    font-size: 10px;
+    font-family: "JetBrains Mono", monospace;
+    text-anchor: end;
+  }
+
+  .stuck-band {
+    fill: var(--coral-soft);
+    stroke: var(--coral);
+    stroke-width: 1;
+    stroke-dasharray: 4 3;
+    transition: all 0.25s;
+  }
+
+  .stuck-label {
+    fill: var(--coral-deep);
+    font-size: 11px;
+    font-weight: 700;
+    font-family: "Inter", sans-serif;
+    text-anchor: middle;
+  }
+
+  .event-line {
+    stroke: var(--ink);
+    stroke-width: 1.5;
+    transition: all 0.25s;
+  }
+
+  .event-dot {
+    fill: white;
+    stroke-width: 3;
+    transition: all 0.25s;
+    r: 7;
+  }
+
+  .event-dot.buy { stroke: #6b21a8; }
+  .event-dot.pay { stroke: var(--green); }
+  .event-dot.sell { stroke: #7c3aed; }
+  .event-dot.collect { stroke: var(--blue); }
+
+  .event-label {
+    font-size: 11px;
+    font-weight: 600;
+    fill: var(--ink);
+    font-family: "Inter", sans-serif;
+    text-anchor: middle;
+    transition: all 0.25s;
+  }
+
+  .event-day {
+    font-size: 10px;
+    font-family: "JetBrains Mono", monospace;
+    fill: var(--muted);
+    text-anchor: middle;
+    transition: all 0.25s;
+  }
+
+  /* Event legend */
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px 18px;
+    padding-top: 16px;
+    margin-top: 12px;
+    border-top: 1px dashed var(--line);
+    font-size: 11px;
+    color: var(--muted);
+  }
+
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .legend-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    border: 2px solid;
+    background: white;
+  }
+
+  /* Cash readout — big callout below graph */
+  .cash-readout {
+    background: var(--cream);
+    border: 1px solid var(--cream-line);
+    border-radius: 10px;
+    padding: 18px 22px;
+    margin-top: 16px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 18px;
+    justify-content: space-between;
+  }
+
+  .cash-gap-block {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 12px;
+  }
+
+  /* Word for the gap level, so the level is not shown by color alone (WCAG 1.4.1) */
+  .cash-gap-level {
+    font-size: 13px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    padding: 3px 10px;
+    border-radius: 999px;
+    border: 1px solid currentColor;
+  }
+  .cash-gap-level.green { color: #166534; background: #ffffff; }
+  .cash-gap-level.amber { color: #92400e; background: #ffffff; }
+  .cash-gap-level.red { color: var(--coral-deep); background: #ffffff; }
+
+  .cash-gap-label {
+    font-size: 13px;
+    font-weight: 600;
+    color: #78350f;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+  }
+
+  .cash-gap-num {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 36px;
+    font-weight: 700;
+    padding: 4px 16px;
+    border-radius: 8px;
+    transition: all 0.2s;
+    min-width: 110px;
+    text-align: center;
+    line-height: 1.1;
+  }
+
+  .cash-gap-num.green { background: var(--green-soft); color: #166534; }
+  .cash-gap-num.amber { background: var(--amber-soft); color: #92400e; }
+  .cash-gap-num.red { background: var(--coral-soft); color: var(--coral-deep); }
+
+  .cash-gap-suffix {
+    font-size: 14px;
+    color: var(--muted);
+    font-weight: 500;
+  }
+
+  .cash-stuck-line {
+    font-size: 13px;
+    color: #78350f;
+    font-weight: 500;
+  }
+
+  .cash-stuck-line strong {
+    font-family: "JetBrains Mono", monospace;
+    color: var(--coral-deep);
+    font-weight: 700;
+    font-size: 15px;
+  }
+
+  /* Sliders — right rail */
+  .controls {
+    background: white;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 18px 20px;
+  }
+
+  .control-group-title {
+    font-size: 11px;
+    font-weight: 700;
+    color: #475569;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    line-height: 1.5;
+    margin-bottom: 14px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .slider-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+  }
+
+  .slider {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .slider-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 8px;
+  }
+
+  .slider-label {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--ink);
+    line-height: 1.3;
+  }
+
+  .slider-value {
+    font-family: "JetBrains Mono", monospace;
+    font-weight: 600;
+    color: var(--blue);
+    font-size: 14px;
+    background: var(--blue-tint);
+    padding: 2px 8px;
+    border-radius: 4px;
+    min-width: 56px;
+    text-align: right;
+    flex-shrink: 0;
+  }
+
+  input[type="range"] {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    height: 6px;
+    border-radius: 3px;
+    background: #e2e8f0;
+    cursor: pointer;
+  }
+
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: var(--blue);
+    border: 2px solid white;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.2);
+    cursor: pointer;
+    transition: transform 0.1s;
+  }
+
+  input[type="range"]::-webkit-slider-thumb:hover { transform: scale(1.15); }
+
+  input[type="range"]::-moz-range-thumb {
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: var(--blue);
+    border: 2px solid white;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.2);
+    cursor: pointer;
+  }
+
+  /* Visible focus ring (WCAG 2.4.7, 1.4.11) */
+  input[type="range"]:focus { outline: none; }
+  input[type="range"]:focus-visible {
+    outline: 2px solid #1d4ed8;
+    outline-offset: 6px;
+    border-radius: 3px;
+  }
+  input[type="range"]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 3px #1d4ed8; }
+  input[type="range"]:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 3px #1d4ed8; }
+
+  button:focus-visible {
+    outline: 2px solid #1d4ed8;
+    outline-offset: 2px;
+  }
+
+  .slider-meta {
+    font-size: 11px;
+    color: var(--muted);
+    line-height: 1.4;
+  }
+
+  /* Stress test row */
+  .stress-row {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-top: 16px;
+    padding-top: 14px;
+    border-top: 1px dashed var(--line);
+  }
+
+  .stress-btn {
+    background: white;
+    border: 1px solid var(--coral);
+    color: var(--coral-deep);
+    padding: 8px 14px;
+    border-radius: 6px;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s;
+    text-align: left;
+  }
+
+  .stress-btn:hover { background: #fef2f2; }
+
+  .stress-btn.active {
+    background: #dc2626;
+    border-color: #dc2626;
+    color: white;
+  }
+
+  .reset-btn {
+    background: white;
+    border: 1px solid var(--line-strong);
+    color: var(--muted);
+    padding: 8px 14px;
+    border-radius: 6px;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.15s;
+    text-align: left;
+  }
+
+  .reset-btn:hover { background: #f8fafc; color: var(--ink); }
+
+  .stress-note {
+    font-size: 11px;
+    color: var(--muted);
+    line-height: 1.4;
+  }
+
+  /* Narration strip below hero */
+  .narration-strip {
+    background: white;
+    padding: 0 28px 24px;
+  }
+
+  .narration-panel {
+    background: var(--blue-tint);
+    border: 1px solid #bfdbfe;
+    border-radius: 10px;
+    padding: 16px 20px;
+  }
+
+  .narration-text {
+    font-size: 14px;
+    line-height: 1.55;
+    color: #1e3a8a;
+  }
+
+  .narration-text strong { color: #1e293b; }
+
+  .panels {
+    background: white;
+    padding: 0 28px 28px;
+    border-radius: 0 0 12px 12px;
+  }
+
+  /* Footer strip */
+  .footer-strip {
+    background: white;
+    margin-top: 12px;
+    padding: 16px 28px;
+    border-radius: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .benchmark {
+    font-size: 12px;
+    color: var(--muted);
+    padding: 10px 14px;
+    background: #f8fafc;
+    border-left: 3px solid var(--blue);
+    border-radius: 4px;
+  }
+
+  .benchmark strong { color: var(--ink); }
+
+  .footer-hook {
+    font-size: 13px;
+    color: var(--ink);
+    font-weight: 500;
+    padding: 14px 16px;
+    background: linear-gradient(135deg, #eff6ff 0%, #fef9ed 100%);
+    border-radius: 6px;
+    border: 1px solid #dbeafe;
+  }
+
+  .footer-hook strong { color: var(--blue); }
+
+  /* Responsive */
+  @media (max-width: 900px) {
+    .hero {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .cash-readout {
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 12px;
+    }
+  }
+
+  @media (max-width: 560px) {
+    body { padding: 12px; }
+    header, .hero, .narration-strip, .panels, .footer-strip {
+      padding-left: 16px;
+      padding-right: 16px;
+    }
+    header h1 { font-size: 20px; }
+    .cash-readout { padding: 14px 16px; }
+    .cash-gap-num { font-size: 28px; min-width: 90px; }
+    .timeline-wrap { padding: 16px 12px 12px; }
+    svg.timeline { height: 280px; }
+  }
+
+  /* Screen-reader only helper */
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0,0,0,0);
+    white-space: nowrap;
+    border: 0;
+  }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <header>
+    <h1>The Cash Gap — Try the Levers</h1>
+    <p class="subtitle">Three levers on the right — drag them and watch the timeline above shift. The shaded band shows days of cash stuck in the business.</p>
+  </header>
+
+  <main>
+  <!-- Hero: graph (left/top) + sliders (right) -->
+  <section class="hero" aria-label="Cash timeline and levers">
+
+    <!-- Timeline + cash readout -->
+    <div>
+      <div class="timeline-wrap">
+        <h2 class="timeline-title">Cash timeline — Day 0 to Day 60</h2>
+        <div class="timeline-subtitle">Each event shifts as you move the sliders. The shaded band is the gap between paying your supplier and getting paid yourself.</div>
+
+        <div class="timeline-scroll" tabindex="0" role="group" aria-label="Cash timeline chart">
+        <div class="timeline-svg-wrap" id="timeline-img" role="img" aria-label="Cash timeline. Buy lemons at day zero. Pay supplier on the day you choose. Sell cups after inventory days. Customer pays you after inventory plus collection days. The shaded band shows days of cash stuck.">
+          <svg class="timeline" viewBox="0 0 600 240" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+            <!-- Axis -->
+            <line class="axis-line" x1="40" y1="170" x2="580" y2="170" />
+            <!-- Tick marks every 10 days -->
+            <g id="axis-ticks"></g>
+
+            <!-- Cash-stuck shaded band -->
+            <rect id="stuck-band" class="stuck-band" x="0" y="120" width="0" height="50" rx="3" />
+            <text id="stuck-label" class="stuck-label" x="0" y="110">Days of cash stuck = 28</text>
+
+            <!-- Event markers (lines + dots + labels) -->
+            <!-- Buy lemons (Day 0) -->
+            <g id="ev-buy">
+              <line class="event-line" x1="40" y1="170" x2="40" y2="195" />
+              <circle class="event-dot buy" cx="40" cy="170" />
+              <text class="event-label" x="40" y="215">Buy lemons</text>
+              <text class="event-day" x="40" y="230">Day 0</text>
+            </g>
+
+            <!-- Pay supplier (Day DPO) -->
+            <g id="ev-pay">
+              <line class="event-line" x1="103" y1="170" x2="103" y2="55" />
+              <circle class="event-dot pay" cx="103" cy="170" />
+              <text class="event-label" x="103" y="45">Pay supplier</text>
+              <text class="event-day" x="103" y="30">Day 7</text>
+            </g>
+
+            <!-- Sell cups (Day DIO) -->
+            <g id="ev-sell">
+              <line class="event-line" x1="85" y1="170" x2="85" y2="195" />
+              <circle class="event-dot sell" cx="85" cy="170" />
+              <text class="event-label" x="85" y="215">Sell cups</text>
+              <text class="event-day" x="85" y="230">Day 5</text>
+            </g>
+
+            <!-- Customer pays you (Day DIO + DSO) -->
+            <g id="ev-collect">
+              <line class="event-line" x1="355" y1="170" x2="355" y2="55" />
+              <circle class="event-dot collect" cx="355" cy="170" />
+              <text class="event-label" x="355" y="45">Customer pays you</text>
+              <text class="event-day" x="355" y="30">Day 35</text>
+            </g>
+          </svg>
+        </div>
+        </div>
+
+        <div class="legend" aria-hidden="true">
+          <div class="legend-item"><span class="legend-dot" style="border-color:#6b21a8"></span>Buy lemons</div>
+          <div class="legend-item"><span class="legend-dot" style="border-color:var(--green)"></span>Pay supplier</div>
+          <div class="legend-item"><span class="legend-dot" style="border-color:#7c3aed"></span>Sell cups</div>
+          <div class="legend-item"><span class="legend-dot" style="border-color:var(--blue)"></span>Customer pays you</div>
+          <div class="legend-item"><span style="display:inline-block;width:16px;height:8px;background:var(--coral-soft);border:1px dashed var(--coral)"></span>Cash stuck</div>
+        </div>
+      </div>
+
+      <!-- Big cash readout below graph -->
+      <div class="cash-readout" role="status" aria-live="polite">
+        <div class="cash-gap-block">
+          <span class="cash-gap-label">Cash gap:</span>
+          <span class="cash-gap-num green" id="ccc-num">28</span>
+          <span class="cash-gap-suffix">days</span>
+          <span class="cash-gap-level amber" id="ccc-level">Medium gap</span>
+        </div>
+        <div class="cash-stuck-line">
+          Cash stuck in the business: <strong>$<span id="cash-stuck">184</span></strong>
+          <span style="display:block;font-size:11px;color:var(--muted);font-weight:400;margin-top:2px;">(daily costs <span id="daily-cogs">6.58</span> &times; gap days)</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Sliders -->
+    <section class="controls" aria-label="Cash cycle inputs">
+      <h2 class="control-group-title">Move the levers</h2>
+
+      <div class="slider-grid">
+        <div class="slider">
+          <div class="slider-head">
+            <span class="slider-label">Days until your customer pays you</span>
+            <span class="slider-value" id="dso-val" aria-hidden="true">30 d</span>
+          </div>
+          <input type="range" id="dso" min="0" max="60" value="30" step="1"
+                 aria-label="Days until your customer pays you" aria-describedby="dso-meta"
+                 aria-valuetext="30 days">
+          <div class="slider-meta" id="dso-meta">How long until the customer pays the stand.</div>
+        </div>
+
+        <div class="slider">
+          <div class="slider-head">
+            <span class="slider-label">Days your inventory sits before selling</span>
+            <span class="slider-value" id="dio-val" aria-hidden="true">5 d</span>
+          </div>
+          <input type="range" id="dio" min="0" max="14" value="5" step="1"
+                 aria-label="Days your inventory sits before selling" aria-describedby="dio-meta"
+                 aria-valuetext="5 days">
+          <div class="slider-meta" id="dio-meta">How long lemons and cups sit before they're sold.</div>
+        </div>
+
+        <div class="slider">
+          <div class="slider-head">
+            <span class="slider-label">Days you take to pay your supplier</span>
+            <span class="slider-value" id="dpo-val" aria-hidden="true">7 d</span>
+          </div>
+          <input type="range" id="dpo" min="0" max="30" value="7" step="1"
+                 aria-label="Days you take to pay your supplier" aria-describedby="dpo-meta"
+                 aria-valuetext="7 days">
+          <div class="slider-meta" id="dpo-meta">How many days the supplier lets you delay paying.</div>
+        </div>
+      </div>
+
+      <div class="stress-row">
+        <button class="stress-btn" id="stress-btn" type="button" aria-pressed="false">
+          Stress test: customer pays 15 days late
+        </button>
+        <button class="reset-btn" id="reset-btn" type="button">Reset to defaults</button>
+        <span class="stress-note" id="stress-note">Click to add 15 days and watch the cash gap get deeper.</span>
+      </div>
+    </section>
+  </section>
+
+  <!-- Narration strip -->
+  <div class="narration-strip">
+    <div class="narration-panel" role="status" aria-live="polite">
+      <div class="narration-text" id="narration">
+        Your supplier gave you 7 days of float, but the customer takes 30 days to pay. You're carrying 28 days of cash for them.
+      </div>
+    </div>
+  </div>
+
+  <!-- Footer strip -->
+  <div class="footer-strip">
+    <div class="benchmark">
+      <strong>Typical IT services benchmark:</strong> customer-pay days 45–60 · inventory days 20–40 · supplier-pay days 45–65 · cash gap 10–40 days. Government and education clients sit at the top of that customer-pay range.
+    </div>
+  </div>
+  </main>
+
+</div>
+
+<script>
+(function () {
+  // ----- Constants -----
+  const MAX_DAY = 60;
+  const COGS_MONTHLY = 200;
+  // Annualize monthly COGS, then divide by 365 for daily cash burn:
+  // $200/mo × 12 = $2,400/yr → ≈ $6.58/day
+  const DAILY_COGS_RATE = (COGS_MONTHLY * 12) / 365;
+
+  // SVG geometry (viewBox is 600 x 240)
+  const SVG_LEFT = 40;
+  const SVG_RIGHT = 580;
+  const SVG_WIDTH = SVG_RIGHT - SVG_LEFT;
+  const AXIS_Y = 170;
+
+  // ----- DOM -----
+  const dsoEl = document.getElementById('dso');
+  const dioEl = document.getElementById('dio');
+  const dpoEl = document.getElementById('dpo');
+  const dsoVal = document.getElementById('dso-val');
+  const dioVal = document.getElementById('dio-val');
+  const dpoVal = document.getElementById('dpo-val');
+  const cccNum = document.getElementById('ccc-num');
+  const cashStuckEl = document.getElementById('cash-stuck');
+  const dailyCogsEl = document.getElementById('daily-cogs');
+  const narration = document.getElementById('narration');
+  const stressBtn = document.getElementById('stress-btn');
+  const stressNote = document.getElementById('stress-note');
+  const resetBtn = document.getElementById('reset-btn');
+  const stuckBand = document.getElementById('stuck-band');
+  const stuckLabel = document.getElementById('stuck-label');
+  const cccLevel = document.getElementById('ccc-level');
+  const timelineImg = document.getElementById('timeline-img');
+  const TIMELINE_LABEL = timelineImg.getAttribute('aria-label');
+  // Words for the cash gap level, so the level is not shown by color alone
+  const LEVEL_WORDS = { green: 'Short gap', amber: 'Medium gap', red: 'Long gap' };
+
+  let stressOn = false;
+
+  // Set static daily COGS display
+  dailyCogsEl.textContent = '$' + DAILY_COGS_RATE.toFixed(2);
+
+  // ----- Build axis ticks once -----
+  (function buildTicks() {
+    const ticks = document.getElementById('axis-ticks');
+    const ns = 'http://www.w3.org/2000/svg';
+    for (let d = 0; d <= MAX_DAY; d += 10) {
+      const x = dayToX(d);
+      const tick = document.createElementNS(ns, 'line');
+      tick.setAttribute('class', 'axis-tick');
+      tick.setAttribute('x1', x);
+      tick.setAttribute('x2', x);
+      tick.setAttribute('y1', AXIS_Y - 4);
+      tick.setAttribute('y2', AXIS_Y + 4);
+      ticks.appendChild(tick);
+
+      const txt = document.createElementNS(ns, 'text');
+      txt.setAttribute('class', 'axis-text');
+      txt.setAttribute('x', x);
+      txt.setAttribute('y', AXIS_Y + 18);
+      txt.textContent = 'Day ' + d;
+      ticks.appendChild(txt);
+    }
+  })();
+
+  function dayToX(day) {
+    const clamped = Math.max(0, Math.min(MAX_DAY, day));
+    return SVG_LEFT + (clamped / MAX_DAY) * SVG_WIDTH;
+  }
+
+  // ----- Update the slider value chip + ARIA -----
+  function setSliderDisplay(input, label, value) {
+    label.textContent = value + ' d';
+    input.setAttribute('aria-valuetext', value + ' days');
+  }
+
+  // ----- Move an SVG event group to a given day -----
+  // direction: 'up' means label sits above the axis; 'down' means below
+  function moveEvent(groupId, day, direction, options) {
+    options = options || {};
+    const group = document.getElementById(groupId);
+    const x = dayToX(day);
+    const line = group.querySelector('.event-line');
+    const dot = group.querySelector('.event-dot');
+    const label = group.querySelector('.event-label');
+    const dayText = group.querySelector('.event-day');
+
+    line.setAttribute('x1', x);
+    line.setAttribute('x2', x);
+    dot.setAttribute('cx', x);
+
+    if (direction === 'up') {
+      const labelY = options.labelY != null ? options.labelY : 45;
+      const dayY = options.dayY != null ? options.dayY : 30;
+      const lineY = options.lineY != null ? options.lineY : 55;
+      line.setAttribute('y1', AXIS_Y);
+      line.setAttribute('y2', lineY);
+      label.setAttribute('y', labelY);
+      dayText.setAttribute('y', dayY);
+    } else {
+      line.setAttribute('y1', AXIS_Y);
+      line.setAttribute('y2', AXIS_Y + 25);
+      label.setAttribute('y', AXIS_Y + 45);
+      dayText.setAttribute('y', AXIS_Y + 60);
+    }
+    label.setAttribute('x', x);
+    dayText.setAttribute('x', x);
+    dayText.textContent = 'Day ' + day;
+  }
+
+  // ----- Color thresholds for cash gap -----
+  function cccBucket(ccc) {
+    if (ccc < 10) return 'green';
+    if (ccc < 30) return 'amber';
+    return 'red';
+  }
+
+  // ----- Narration generator -----
+  function buildNarration(dso, dio, dpo, ccc) {
+    if (ccc <= 0) {
+      return "You're collecting from the customer before you even pay the supplier. Your suppliers are funding your stand — that's negative working capital, the dream scenario.";
+    }
+    if (dpo === 0 && dso > 0) {
+      return "You paid the supplier the same day you bought lemons, but the customer still owes you. Every dollar of cost sits on your balance sheet for " + ccc + " days before cash comes back.";
+    }
+    if (dso >= 45) {
+      return "The customer is on " + dso + "-day terms — long like a government contract. Even with " + dpo + " days of supplier float, you're carrying " + ccc + " days of cash for them.";
+    }
+    if (dpo >= dso) {
+      return "Your supplier gave you more days than the customer is taking. The supplier is essentially financing your inventory — your cash gap is only " + ccc + " days.";
+    }
+    return "Your supplier gave you " + dpo + " days of float, but the customer takes " + dso + " days to pay. You're carrying " + ccc + " days of cash for them.";
+  }
+
+  // ----- Main update -----
+  function update() {
+    const baseDso = parseInt(dsoEl.value, 10);
+    const dio = parseInt(dioEl.value, 10);
+    const dpo = parseInt(dpoEl.value, 10);
+
+    // Apply stress (visually we keep the slider where the user put it; stress adds on top)
+    const dso = stressOn ? Math.min(60, baseDso + 15) : baseDso;
+
+    setSliderDisplay(dsoEl, dsoVal, baseDso);
+    setSliderDisplay(dioEl, dioVal, dio);
+    setSliderDisplay(dpoEl, dpoVal, dpo);
+
+    const ccc = dso + dio - dpo;
+
+    // Cash gap chip
+    cccNum.textContent = ccc;
+    cccNum.classList.remove('green', 'amber', 'red');
+    var bucket = cccBucket(Math.max(0, ccc));
+    cccNum.classList.add(bucket);
+    cccLevel.classList.remove('green', 'amber', 'red');
+    cccLevel.classList.add(bucket);
+    cccLevel.textContent = LEVEL_WORDS[bucket];
+
+    // Cash stuck dollar
+    const cashStuck = Math.max(0, DAILY_COGS_RATE * ccc);
+    cashStuckEl.textContent = cashStuck.toFixed(0);
+
+    // Narration
+    narration.textContent = buildNarration(dso, dio, dpo, ccc);
+
+    // Move events on timeline
+    // Buy lemons: Day 0 (fixed, label below)
+    moveEvent('ev-buy', 0, 'down');
+    // Sell cups: Day DIO (label below — but if it collides with buy at 0, nudge)
+    if (dio === 0) {
+      // Same as buy — push sell label down further
+      moveEvent('ev-sell', dio, 'down', {});
+      const g = document.getElementById('ev-sell');
+      g.querySelector('.event-label').setAttribute('y', AXIS_Y + 75);
+      g.querySelector('.event-day').setAttribute('y', AXIS_Y + 90);
+    } else {
+      moveEvent('ev-sell', dio, 'down');
+    }
+    // Pay supplier: Day DPO (label above)
+    moveEvent('ev-pay', dpo, 'up', { labelY: 45, dayY: 30, lineY: 55 });
+    // Customer pays: Day DIO + DSO (label above, slightly higher to avoid pay label collision)
+    const collectDay = Math.min(MAX_DAY, dio + dso);
+
+    // Keep the chart's text alternative in step with what is drawn
+    timelineImg.setAttribute('aria-label', TIMELINE_LABEL +
+      ' Right now: buy lemons on day 0, pay supplier on day ' + dpo +
+      ', sell cups on day ' + dio + ', customer pays you on day ' + collectDay +
+      '. Cash gap: ' + ccc + ' days.');
+    moveEvent('ev-collect', collectDay, 'up', { labelY: 75, dayY: 90, lineY: 100 });
+
+    // If collect and pay are close in x, raise pay label
+    const payX = dayToX(dpo);
+    const collectX = dayToX(collectDay);
+    if (Math.abs(collectX - payX) < 60) {
+      // Stagger: pay stays at 45/30, collect goes higher
+      moveEvent('ev-collect', collectDay, 'up', { labelY: 15, dayY: 0, lineY: 25 });
+    }
+
+    // Cash-stuck band: from pay-supplier to collect (if collect > pay)
+    if (collectDay > dpo) {
+      const x1 = dayToX(dpo);
+      const x2 = dayToX(collectDay);
+      stuckBand.setAttribute('x', x1);
+      stuckBand.setAttribute('width', x2 - x1);
+      stuckBand.setAttribute('y', 120);
+      stuckBand.setAttribute('height', 50);
+      stuckBand.style.opacity = 1;
+
+      stuckLabel.setAttribute('x', (x1 + x2) / 2);
+      stuckLabel.setAttribute('y', 113);
+      stuckLabel.textContent = 'Cash stuck = ' + ccc + ' days';
+      stuckLabel.style.opacity = 1;
+    } else {
+      stuckBand.setAttribute('width', 0);
+      stuckBand.style.opacity = 0;
+      stuckLabel.style.opacity = 0;
+    }
+  }
+
+  // ----- Stress test toggle -----
+  stressBtn.addEventListener('click', function () {
+    stressOn = !stressOn;
+    stressBtn.classList.toggle('active', stressOn);
+    stressBtn.setAttribute('aria-pressed', stressOn ? 'true' : 'false');
+    if (stressOn) {
+      stressBtn.textContent = "Stress on: customer + 15 days late";
+      stressNote.textContent = "Customer-pay days are being pushed +15. Watch the cash gap and the dollar number jump.";
+    } else {
+      stressBtn.textContent = "Stress test: customer pays 15 days late";
+      stressNote.textContent = "Click to add 15 days and watch the cash gap get deeper.";
+    }
+    update();
+  });
+
+  // ----- Reset -----
+  resetBtn.addEventListener('click', function () {
+    dsoEl.value = 30;
+    dioEl.value = 5;
+    dpoEl.value = 7;
+    if (stressOn) {
+      stressOn = false;
+      stressBtn.classList.remove('active');
+      stressBtn.setAttribute('aria-pressed', 'false');
+      stressBtn.textContent = "Stress test: customer pays 15 days late";
+      stressNote.textContent = "Click to add 15 days and watch the cash gap get deeper.";
+    }
+    update();
+  });
+
+  // ----- Wire up sliders -----
+  [dsoEl, dioEl, dpoEl].forEach(function (el) {
+    el.addEventListener('input', update);
+    el.addEventListener('change', update);
+  });
+
+  // Initial render
+  update();
+})();
+</script>
+</body>
+</html>
