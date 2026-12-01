@@ -1,424 +1,400 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>The Strategic Recommendation Document — Architecture</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-  <style>
-    *, *::before, *::after {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-    }
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>The Strategic Recommendation Document: Architecture</title>
+<!--
+  2026-12-01 WCAG 2.2 AA rebuild (audit items A-14, A-15). Every word and number is unchanged except
+  three em dashes (two in the IES quote, one in the title), replaced by commas and a colon.
+  Fixed 960x540 stage scaled to fit the frame: no page scroll, no inner scroll. Text 16px or larger,
+  contrast 4.5:1 or better, one h1 with an h2 per slide, only the current slide exposed, slide changes
+  announced in a live region, dots with aria-current, Previous and Next use aria-disabled at the ends,
+  visible focus rings, motion respects prefers-reduced-motion.
+-->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #ECEEFF;
+    --ink: #1C1B1B;
+    --body: #484646;
+    --highlight: #DCE1FF;
+    --highlight-dark: #c8cfff;
+    --accent: #001D69;
+    --line: #d4d9f5;
+    --muted: #5f5b5b;
+  }
+  html, body { width: 100%; height: 100%; overflow: hidden; }
+  body {
+    font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    font-size: 16px;
+    background: var(--bg);
+    color: var(--body);
+    line-height: 1.45;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    -webkit-font-smoothing: antialiased;
+  }
+  #stage {
+    width: 960px;
+    height: 540px;
+    flex: 0 0 auto;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    background: var(--bg);
+    transform-origin: center center;
+  }
+  .sr-only {
+    position: absolute !important;
+    width: 1px; height: 1px;
+    padding: 0; margin: -1px;
+    overflow: hidden; clip: rect(0, 0, 0, 0);
+    white-space: nowrap; border: 0;
+  }
+  /* Top bar: the page title only */
+  #deck-bar {
+    flex: 0 0 34px;
+    display: flex;
+    align-items: center;
+    padding: 0 20px;
+    background: #fff;
+    border-bottom: 1px solid var(--line);
+  }
+  .deck-brand { flex: 1 1 auto; min-width: 0; display: flex; align-items: baseline; gap: 14px; white-space: nowrap; }
+  .deck-brand h1 { font-size: 16px; font-weight: 700; color: var(--ink); letter-spacing: -0.01em; line-height: 1.25; }
+  .deck-brand .brand-sub { font-size: 16px; font-weight: 500; color: var(--muted); line-height: 1.25; }
+  /* Bottom navigation bar: Previous, dots, counter, Next */
+  #deck-nav {
+    flex: 0 0 52px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    padding: 0 16px;
+    background: #001D69;
+  }
+  .nav-btn {
+    background: none;
+    border: none;
+    color: #fff;
+    font-family: "Inter", sans-serif;
+    font-size: 16px;
+    font-weight: 500;
+    cursor: pointer;
+    padding: 0 16px;
+    min-height: 44px;
+    border-radius: 8px;
+    white-space: nowrap;
+    flex-shrink: 0;
+    transition: background-color 0.18s;
+  }
+  .nav-btn:hover:not([aria-disabled="true"]) { background: rgba(255,255,255,0.1); }
+  .nav-btn[aria-disabled="true"] { color: rgba(255,255,255,0.55); cursor: default; }
+  .counter { color: #fff; font-size: 16px; font-weight: 500; min-width: 64px; text-align: center; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  #deck-dots { display: flex; align-items: center; gap: 0; list-style: none; }
+  /* 34px targets stay 24px or larger even when the stage is scaled down to fit a 700px-wide frame. */
+  .dot {
+    width: 34px; height: 34px; border-radius: 50%;
+    background: transparent; cursor: pointer; border: none; padding: 0;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .dot::before {
+    content: ""; width: 9px; height: 9px; border-radius: 50%;
+    background: rgba(255,255,255,0.6); transition: background 0.2s, transform 0.2s;
+  }
+  .dot.active::before { background: #fff; transform: scale(1.35); box-shadow: 0 0 0 2px #001D69, 0 0 0 3px #fff; }
+  :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  #deck-nav :focus-visible { outline: 3px solid #fff; outline-offset: -3px; }
+  [tabindex="-1"]:focus { outline: none; }
 
-    :root {
-      --bg: #ECEEFF;
-      --title: #1C1B1B;
-      --body: #484646;
-      --muted: rgba(72,70,70,0.6);
-      --highlight: #DCE1FF;
-      --highlight-dark: #c8cfff;
-      --accent: #001D69;
-      --nav-bg: #001D69;
-      --white: #ffffff;
-      --row-alt: rgba(0,29,105,0.04);
-    }
+  #deck { flex: 1 1 auto; min-height: 0; position: relative; }
+  .slide {
+    position: absolute;
+    inset: 0;
+    padding: 16px 36px 14px;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .slide[hidden] { display: none; }
 
-    /* ── Page shell: full viewport, no scroll ── */
-    html, body {
-      width: 100%;
-      height: 100%;
-      overflow: hidden;
-      margin: 0;
-      padding: 0;
-      background: var(--bg);
-      font-family: 'Inter', sans-serif;
-      color: var(--title);
-    }
+  .slide-eyebrow {
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--accent);
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    line-height: 1.3;
+    margin-bottom: 6px;
+    font-variant-numeric: tabular-nums;
+  }
+  /* Tabular figures on the counter and eyebrow only: Inter's tnum also widens hyphens in prose. */
+  .accent-rule { width: 40px; height: 3px; background: var(--accent); border-radius: 2px; margin-bottom: 8px; }
+  .slide-title {
+    font-size: 28px;
+    font-weight: 700;
+    color: var(--ink);
+    letter-spacing: -0.015em;
+    line-height: 1.15;
+    margin-bottom: 16px;
+  }
+  .slide-body { flex: 1 1 auto; min-height: 0; display: grid; gap: 18px; align-content: start; }
+  .slide-body.two { grid-template-columns: 1fr 1fr; }
+  .stack { display: flex; flex-direction: column; gap: 14px; }
 
-    /* ── Fixed 960×540 deck container (PPT dimensions) ── */
-    #deck-wrapper {
-      width: 960px;
-      height: 540px;
-      overflow: hidden;
-      background: var(--bg);
-    }
+  .section-label {
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--accent);
+    line-height: 1.3;
+    margin-bottom: 6px;
+  }
+  .content-card { background: var(--highlight); border-radius: 10px; padding: 12px 16px; }
+  .content-card.dark { background: var(--highlight-dark); }
+  .card-text { font-size: 16px; color: var(--accent); line-height: 1.5; }
+  .card-text em { font-style: italic; }
 
-    /* ── Individual slide ── */
-    .slide {
-      width: 960px;
-      height: 540px;
-      position: absolute;
-      top: 0;
-      left: 0;
-      display: flex;
-      flex-direction: column;
-      justify-content: flex-start;
-      align-items: center;
-      padding: 36px 64px 60px;
-      box-sizing: border-box;
-    }
+  .quote-box {
+    background: #fff;
+    border-left: 4px solid var(--accent);
+    border-radius: 6px;
+    padding: 14px 18px;
+  }
+  .quote-text { font-size: 16px; font-style: italic; color: var(--ink); line-height: 1.5; }
+  .quote-commentary { font-size: 16px; color: var(--body); line-height: 1.5; margin-top: 10px; font-style: italic; }
 
-    .slide[aria-hidden="true"] {
-      display: none;
-    }
-
-    /* ── Slide inner content wrapper ── */
-    .slide-inner {
-      width: 100%;
-      max-width: 820px;
-    }
-
-    /* ── Step tag + title ── */
-    .step-tag {
-      font-size: 11px;
-      font-weight: 600;
-      letter-spacing: 0.12em;
-      text-transform: uppercase;
-      color: var(--accent);
-      margin-bottom: 8px;
-    }
-
-    .step-title {
-      font-size: 22px;
-      font-weight: 700;
-      color: var(--title);
-      margin-bottom: 10px;
-      line-height: 1.2;
-    }
-
-    .accent-rule {
-      width: 40px;
-      height: 3px;
-      background: var(--accent);
-      border-radius: 2px;
-      margin-bottom: 14px;
-    }
-
-    /* ── Section label inside slide (e.g. "What's on it") ── */
-    .section-label {
-      font-size: 10px;
-      font-weight: 700;
-      letter-spacing: 0.1em;
-      text-transform: uppercase;
-      color: var(--accent);
-      margin-bottom: 5px;
-    }
-
-    /* ── Content card (used for "What's on it" + "The job this page does") ── */
-    .content-card {
-      background: var(--highlight);
-      border-radius: 6px;
-      padding: 10px 14px;
-      margin-bottom: 10px;
-    }
-
-    .content-card.dark {
-      background: var(--highlight-dark);
-    }
-
-    .card-text {
-      font-size: 12.5px;
-      color: var(--accent);
-      line-height: 1.6;
-    }
-
-    .card-text strong {
-      font-weight: 700;
-    }
-
-    /* ── IES quote callout ── */
-    .quote-box {
-      background: var(--white);
-      border-left: 3px solid var(--accent);
-      border-radius: 4px;
-      padding: 10px 14px;
-      margin-bottom: 8px;
-    }
-
-    .quote-label {
-      font-size: 10px;
-      font-weight: 700;
-      letter-spacing: 0.1em;
-      text-transform: uppercase;
-      color: var(--accent);
-      margin-bottom: 5px;
-    }
-
-    .quote-text {
-      font-size: 12.5px;
-      font-style: italic;
-      color: var(--title);
-      line-height: 1.6;
-    }
-
-    .quote-commentary {
-      font-size: 11px;
-      color: var(--muted);
-      line-height: 1.55;
-      margin-top: 6px;
-      font-style: italic;
-    }
-
-    /* ── Navigation bar: fixed full-width at viewport bottom ── */
-    #nav {
-      position: fixed;
-      bottom: 0;
-      left: 0;
-      right: 0;
-      height: 48px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 16px;
-      background: var(--nav-bg);
-      border-top: 1px solid rgba(0,29,105,0.15);
-      z-index: 100;
-    }
-
-    .nav-btn {
-      background: none;
-      border: none;
-      color: var(--white);
-      font-family: 'Inter', sans-serif;
-      font-size: 13px;
-      font-weight: 500;
-      cursor: pointer;
-      padding: 0 16px;
-      height: 48px;
-      letter-spacing: 0.02em;
-      transition: color 0.2s;
-      flex-shrink: 0;
-    }
-
-    .nav-btn:hover {
-      color: var(--highlight);
-    }
-
-    .nav-btn:disabled {
-      opacity: 0.3;
-      cursor: default;
-    }
-
-    .nav-btn:disabled:hover {
-      color: var(--white);
-    }
-
-    #dots {
-      display: flex;
-      align-items: center;
-      gap: 7px;
-    }
-
-    .dot {
-      width: 7px;
-      height: 7px;
-      border-radius: 50%;
-      background: rgba(255,255,255,0.3);
-      cursor: pointer;
-      transition: background 0.2s, transform 0.2s;
-      border: none;
-      padding: 0;
-    }
-
-    .dot.active {
-      background: var(--highlight);
-      transform: scale(1.25);
-    }
-  </style>
+  /* Subtle entry motion (off when reduced motion is requested) */
+  @keyframes rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+  .slide.enter .rise { animation: rise 340ms cubic-bezier(.2,.7,.3,1) both; animation-delay: calc(var(--i, 0) * 70ms); }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+  }
+</style>
 </head>
 <body>
 
-<div id="deck-wrapper">
+<div id="deck-live" class="sr-only" role="status" aria-live="polite"></div>
 
-  <!-- ── SLIDE 1: Page 1 — Investment Highlights ── -->
-  <div class="slide" role="region" aria-label="Page 1: Investment Highlights">
-    <div class="slide-inner">
-      <div class="step-tag">Page 1 of 4</div>
-      <div class="accent-rule"></div>
-      <h2 class="step-title">Page 1: Investment Highlights</h2>
+<main id="stage">
 
-      <div class="section-label">What&rsquo;s on it</div>
-      <div class="content-card">
-        <p class="card-text">A 2-sentence headline at the top, then five Key Consideration bullets (each with a citation), then a Financial Snapshot table showing three years of revenue, margins, and EBITDA.</p>
-      </div>
-
-      <div class="section-label">The job this page does for Niel</div>
-      <div class="content-card dark">
-        <p class="card-text">It answers the three questions in skim form. If Niel reads only this page, he should be able to repeat the recommendation back to his brother in his own words.</p>
-      </div>
-
-      <div class="quote-box">
-        <div class="quote-label">From the IES version, top of Page 1</div>
-        <p class="quote-text">&ldquo;IES Communications is a $1.1 billion data center infrastructure-services platform whose operating margin grew from 3.9% in fiscal 2022 to 14.6% in fiscal 2025 &mdash; about 11 percentage points &mdash; while revenue grew 27% per year, more than doubling the segment&rsquo;s size.&rdquo;</p>
-        <p class="quote-commentary">The size of the business, the trajectory of the margin, the trajectory of the revenue. No marketing voice, no adjectives, just numbers stacked in a way that tells you what kind of business this is in under ten seconds. That&rsquo;s the bar for the AV headline.</p>
-      </div>
+  <div id="deck-bar">
+    <div class="deck-brand">
+      <h1>The Strategic Recommendation Document</h1>
+      <span class="brand-sub">Architecture</span>
     </div>
   </div>
 
-  <!-- ── SLIDE 2: Page 2 — Company Overview ── -->
-  <div class="slide" aria-hidden="true" role="region" aria-label="Page 2: Company Overview">
-    <div class="slide-inner">
-      <div class="step-tag">Page 2 of 4</div>
-      <div class="accent-rule"></div>
-      <h2 class="step-title">Page 2: Company Overview</h2>
+  <div id="deck">
 
-      <div class="section-label">What&rsquo;s on it</div>
-      <div class="content-card">
-        <p class="card-text">Business model paragraphs (what the company does, how it makes money, who it sells to), a Customer Concentration callout, and a Segment Position table.</p>
+    <section class="slide">
+      <p class="slide-eyebrow rise" style="--i:0">Page 1 of 4</p>
+      <div class="accent-rule rise" style="--i:0" aria-hidden="true"></div>
+      <h2 class="slide-title rise" style="--i:0">Page 1: Investment Highlights</h2>
+      <div class="slide-body two">
+        <div class="stack">
+          <div class="rise" style="--i:1">
+            <h3 class="section-label">What&rsquo;s on it</h3>
+            <div class="content-card">
+              <p class="card-text">A 2-sentence headline at the top, then five Key Consideration bullets (each with a citation), then a Financial Snapshot table showing three years of revenue, margins, and EBITDA.</p>
+            </div>
+          </div>
+          <div class="rise" style="--i:2">
+            <h3 class="section-label">The job this page does for Niel</h3>
+            <div class="content-card dark">
+              <p class="card-text">It answers the three questions in skim form. If Niel reads only this page, he should be able to repeat the recommendation back to his brother in his own words.</p>
+            </div>
+          </div>
+        </div>
+        <div class="rise" style="--i:3">
+          <h3 class="section-label">From the IES version, top of Page 1</h3>
+          <div class="quote-box">
+            <p class="quote-text">&ldquo;IES Communications is a $1.1 billion data center infrastructure-services platform whose operating margin grew from 3.9% in fiscal 2022 to 14.6% in fiscal 2025, about 11 percentage points, while revenue grew 27% per year, more than doubling the segment&rsquo;s size.&rdquo;</p>
+            <p class="quote-commentary">The size of the business, the trajectory of the margin, the trajectory of the revenue. No marketing voice, no adjectives, just numbers stacked in a way that tells you what kind of business this is in under ten seconds. That&rsquo;s the bar for the AV headline.</p>
+          </div>
+        </div>
       </div>
+    </section>
 
-      <div class="section-label">The job this page does for Niel</div>
-      <div class="content-card dark">
-        <p class="card-text">It gives him the context he needs to defend the recommendation. If someone challenges the call with &ldquo;but what about customer concentration?&rdquo; or &ldquo;how does this business actually make money?&rdquo;, Page 2 is where the answer lives.</p>
+    <section class="slide" hidden>
+      <p class="slide-eyebrow rise" style="--i:0">Page 2 of 4</p>
+      <div class="accent-rule rise" style="--i:0" aria-hidden="true"></div>
+      <h2 class="slide-title rise" style="--i:0">Page 2: Company Overview</h2>
+      <div class="slide-body">
+        <div class="rise" style="--i:1">
+          <h3 class="section-label">What&rsquo;s on it</h3>
+          <div class="content-card">
+            <p class="card-text">Business model paragraphs (what the company does, how it makes money, who it sells to), a Customer Concentration callout, and a Segment Position table.</p>
+          </div>
+        </div>
+        <div class="rise" style="--i:2">
+          <h3 class="section-label">The job this page does for Niel</h3>
+          <div class="content-card dark">
+            <p class="card-text">It gives him the context he needs to defend the recommendation. If someone challenges the call with &ldquo;but what about customer concentration?&rdquo; or &ldquo;how does this business actually make money?&rdquo;, Page 2 is where the answer lives.</p>
+          </div>
+        </div>
       </div>
-    </div>
+    </section>
+
+    <section class="slide" hidden>
+      <p class="slide-eyebrow rise" style="--i:0">Page 3 of 4</p>
+      <div class="accent-rule rise" style="--i:0" aria-hidden="true"></div>
+      <h2 class="slide-title rise" style="--i:0">Page 3: Financial Performance &amp; Growth Outlook</h2>
+      <div class="slide-body">
+        <div class="rise" style="--i:1">
+          <h3 class="section-label">What&rsquo;s on it</h3>
+          <div class="content-card">
+            <p class="card-text">A historical performance table covering five years (revenue, margins, EBITDA, working capital metrics), a forward projections table covering three years, and a growth outlook narrative explaining the projection logic.</p>
+          </div>
+        </div>
+        <div class="rise" style="--i:2">
+          <h3 class="section-label">The job this page does for Niel</h3>
+          <div class="content-card dark">
+            <p class="card-text">It&rsquo;s the evidence base. Every number on Page 1 ties back to a row on Page 3. When Niel or an outside advisor wants to stress-test an assumption, they come to this page.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="slide" hidden>
+      <p class="slide-eyebrow rise" style="--i:0">Page 4 of 4</p>
+      <div class="accent-rule rise" style="--i:0" aria-hidden="true"></div>
+      <h2 class="slide-title rise" style="--i:0">Page 4: Strategic Options, Valuation &amp; FP&amp;A Take</h2>
+      <div class="slide-body two">
+        <div class="rise" style="--i:1">
+          <h3 class="section-label">What&rsquo;s on it</h3>
+          <div class="content-card">
+            <p class="card-text">Two Strategic Options paragraphs (each one anchored to a number from the analysis), an Indicative Valuation Range callout showing the DCF range, the trading comps range, and the precedent transactions range, and an FP&amp;A Take section with the actual recommendation. The What-to-Monitor list (the variables that would change the call) sits inside the FP&amp;A Take, not as a separate section.</p>
+          </div>
+        </div>
+        <div class="rise" style="--i:2">
+          <h3 class="section-label">The job this page does for Niel</h3>
+          <div class="content-card dark">
+            <p class="card-text">This is where the recommendation lives. The numbers from Pages 1 and 3 collapse here into a directional call. The IES version recommends <em>continued organic investment as the primary path, with selective bolt-on acquisitions as a complementary lever</em>, anchored to specific cash-flow numbers, with a downside case spelled out. That&rsquo;s the shape of the take you&rsquo;ll be writing for AV.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
   </div>
 
-  <!-- ── SLIDE 3: Page 3 — Financial Performance & Growth Outlook ── -->
-  <div class="slide" aria-hidden="true" role="region" aria-label="Page 3: Financial Performance and Growth Outlook">
-    <div class="slide-inner">
-      <div class="step-tag">Page 3 of 4</div>
-      <div class="accent-rule"></div>
-      <h2 class="step-title">Page 3: Financial Performance &amp; Growth Outlook</h2>
-
-      <div class="section-label">What&rsquo;s on it</div>
-      <div class="content-card">
-        <p class="card-text">A historical performance table covering five years (revenue, margins, EBITDA, working capital metrics), a forward projections table covering three years, and a growth outlook narrative explaining the projection logic.</p>
-      </div>
-
-      <div class="section-label">The job this page does for Niel</div>
-      <div class="content-card dark">
-        <p class="card-text">It&rsquo;s the evidence base. Every number on Page 1 ties back to a row on Page 3. When Niel or an outside advisor wants to stress-test an assumption, they come to this page.</p>
-      </div>
-    </div>
-  </div>
-
-  <!-- ── SLIDE 4: Page 4 — Strategic Options, Valuation & FP&A Take ── -->
-  <div class="slide" aria-hidden="true" role="region" aria-label="Page 4: Strategic Options, Valuation and FP&A Take">
-    <div class="slide-inner">
-      <div class="step-tag">Page 4 of 4</div>
-      <div class="accent-rule"></div>
-      <h2 class="step-title">Page 4: Strategic Options, Valuation &amp; FP&amp;A Take</h2>
-
-      <div class="section-label">What&rsquo;s on it</div>
-      <div class="content-card">
-        <p class="card-text">Two Strategic Options paragraphs (each one anchored to a number from the analysis), an Indicative Valuation Range callout showing the DCF range, the trading comps range, and the precedent transactions range, and an FP&amp;A Take section with the actual recommendation. The What-to-Monitor list (the variables that would change the call) sits inside the FP&amp;A Take, not as a separate section.</p>
-      </div>
-
-      <div class="section-label">The job this page does for Niel</div>
-      <div class="content-card dark">
-        <p class="card-text">This is where the recommendation lives. The numbers from Pages 1 and 3 collapse here into a directional call. The IES version recommends <em>continued organic investment as the primary path, with selective bolt-on acquisitions as a complementary lever</em>, anchored to specific cash-flow numbers, with a downside case spelled out. That&rsquo;s the shape of the take you&rsquo;ll be writing for AV.</p>
-      </div>
-    </div>
-  </div>
-
-</div><!-- /#deck-wrapper -->
-
-<!-- ── Navigation bar: fixed full-width at viewport bottom ── -->
-<nav id="nav" aria-label="Slide navigation">
-  <button class="nav-btn" id="btn-prev" onclick="navigate(-1)" aria-label="Previous slide">&larr; Prev</button>
-  <div id="dots" role="tablist" aria-label="Slide indicators"></div>
-  <button class="nav-btn" id="btn-next" onclick="navigate(1)" aria-label="Next slide">Next &rarr;</button>
-</nav>
+  <nav id="deck-nav" aria-label="Slide navigation">
+    <button type="button" class="nav-btn" id="deck-prev"><span aria-hidden="true">&larr; </span>Previous</button>
+    <ol id="deck-dots" aria-label="Slides"></ol>
+    <span class="counter" id="deck-counter">1 / 4</span>
+    <button type="button" class="nav-btn" id="deck-next">Next<span aria-hidden="true"> &rarr;</span></button>
+  </nav>
+</main>
 
 <script>
-  // ── Scale the 960×540 wrapper to fit viewport above the nav bar ──
-  var NAV_H = 48;
-  function scaleSlides() {
-    var wrapper = document.getElementById('deck-wrapper');
-    var availH = window.innerHeight - NAV_H;
-    var scaleX = window.innerWidth / 960;
-    var scaleY = availH / 540;
-    var scale = Math.min(scaleX, scaleY);
-    wrapper.style.transform = 'scale(' + scale + ')';
-    wrapper.style.transformOrigin = 'top left';
-    wrapper.style.position = 'absolute';
-    wrapper.style.left = ((window.innerWidth - 960 * scale) / 2) + 'px';
-    wrapper.style.top = ((availH - 540 * scale) / 2) + 'px';
-  }
-  window.addEventListener('resize', scaleSlides);
-  window.addEventListener('load', scaleSlides);
-
-  // ── Slide navigation ──
+  // Shared deck kit: slide navigation, live announcements, fit-to-frame scaling
   (function () {
-    var slides = document.querySelectorAll('#deck-wrapper .slide');
+    var stage = document.getElementById('stage');
+    var slides = Array.prototype.slice.call(document.querySelectorAll('#deck .slide'));
     var total = slides.length;
     var current = 0;
+    var live = document.getElementById('deck-live');
+    var prev = document.getElementById('deck-prev');
+    var next = document.getElementById('deck-next');
+    var counter = document.getElementById('deck-counter');
+    var dotsEl = document.getElementById('deck-dots');
+    var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-    // Build dots
-    var dotsContainer = document.getElementById('dots');
-    for (var i = 0; i < total; i++) {
-      var dot = document.createElement('button');
-      dot.className = 'dot' + (i === 0 ? ' active' : '');
-      dot.setAttribute('aria-label', 'Go to slide ' + (i + 1));
-      dot.setAttribute('role', 'tab');
-      dot.dataset.index = i;
-      dot.addEventListener('click', function () {
-        goTo(parseInt(this.dataset.index, 10));
-      });
-      dotsContainer.appendChild(dot);
-    }
+    function heading(i) { return slides[i].querySelector('h2'); }
+    function title(i) { var h = heading(i); return h ? h.textContent.replace(/\s+/g, ' ').trim() : ''; }
 
-    function goTo(index) {
-      // Hide current
-      slides[current].setAttribute('aria-hidden', 'true');
-      slides[current].style.display = 'none';
-
-      // Deactivate current dot
-      dotsContainer.children[current].classList.remove('active');
-
-      current = index;
-
-      // Show new
-      slides[current].removeAttribute('aria-hidden');
-      slides[current].style.display = 'flex';
-
-      // Activate new dot
-      dotsContainer.children[current].classList.add('active');
-
-      // Update buttons
-      document.getElementById('btn-prev').disabled = (current === 0);
-      document.getElementById('btn-next').disabled = (current === total - 1);
-    }
-
-    function navigate(dir) {
-      var next = current + dir;
-      if (next >= 0 && next < total) {
-        goTo(next);
-      }
-    }
-
-    // Keyboard navigation
-    document.addEventListener('keydown', function (e) {
-      if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
-        navigate(1);
-      } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
-        navigate(-1);
+    slides.forEach(function (s, i) {
+      var h = heading(i);
+      if (h) {
+        if (!h.id) h.id = 'slide-title-' + (i + 1);
+        h.setAttribute('tabindex', '-1');
+        s.setAttribute('aria-labelledby', h.id);
       }
     });
 
-    // Init: show slide 0, hide all others
-    for (var j = 0; j < total; j++) {
-      if (j === 0) {
-        slides[j].removeAttribute('aria-hidden');
-        slides[j].style.display = 'flex';
-      } else {
-        slides[j].setAttribute('aria-hidden', 'true');
-        slides[j].style.display = 'none';
+    function setDisabled(btn, off) {
+      if (off) btn.setAttribute('aria-disabled', 'true');
+      else btn.removeAttribute('aria-disabled');
+    }
+
+    var dots = slides.map(function (s, i) {
+      var li = document.createElement('li');
+      var dot = document.createElement('button');
+      dot.type = 'button';
+      dot.className = 'dot';
+      dot.setAttribute('aria-label', 'Go to slide ' + (i + 1) + ': ' + title(i));
+      dot.addEventListener('click', function () { jump(i); });
+      li.appendChild(dot);
+      dotsEl.appendChild(li);
+      return dot;
+    });
+
+    function enter(slide) {
+      if (reduce) return;
+      slide.classList.remove('enter');
+      void slide.offsetWidth;
+      slide.classList.add('enter');
+    }
+
+    function render(announce) {
+      slides.forEach(function (s, i) { s.hidden = i !== current; });
+      counter.textContent = (current + 1) + ' / ' + total;
+      dots.forEach(function (d, i) {
+        d.classList.toggle('active', i === current);
+        if (i === current) d.setAttribute('aria-current', 'step');
+        else d.removeAttribute('aria-current');
+      });
+      setDisabled(prev, current === 0);
+      setDisabled(next, current === total - 1);
+      enter(slides[current]);
+      if (announce) {
+        live.textContent = 'Slide ' + (current + 1) + ' of ' + total + ': ' + title(current) + '.' +
+          (current === total - 1 ? ' Last slide.' : '');
       }
     }
 
-    // Disable prev on load
-    document.getElementById('btn-prev').disabled = true;
+    function go(dir) {
+      var n = current + dir;
+      if (n < 0 || n >= total) return;
+      var hadFocusInside = slides[current].contains(document.activeElement);
+      current = n;
+      render(true);
+      if (hadFocusInside && heading(current)) heading(current).focus({ preventScroll: true });
+    }
 
-    // Expose navigate for onclick attributes
-    window.navigate = navigate;
+    function jump(n) {
+      if (n === current) return;
+      current = n;
+      render(true);
+      if (heading(current)) heading(current).focus({ preventScroll: true });
+    }
+
+    prev.addEventListener('click', function () { go(-1); });
+    next.addEventListener('click', function () { go(1); });
+
+    document.addEventListener('keydown', function (e) {
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
+      var t = e.target;
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return;
+      if (e.key === 'ArrowRight') { e.preventDefault(); go(1); }
+      else if (e.key === 'ArrowLeft') { e.preventDefault(); go(-1); }
+    });
+
+    function fit() {
+      var s = Math.min(window.innerWidth / 960, window.innerHeight / 540);
+      stage.style.transform = 'scale(' + s + ')';
+    }
+    window.addEventListener('resize', fit);
+    fit();
+
+    render(false);
   })();
 </script>
-
 </body>
 </html>
