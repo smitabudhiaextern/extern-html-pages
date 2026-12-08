@@ -154,9 +154,17 @@
   .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
   .two .ct{min-height:2.6em}
 
-  /* group captions under the margin chart */
-  .grp{display:flex;gap:10px;font-size:11px;font-weight:600;color:var(--on-highlight);letter-spacing:.03em;text-transform:uppercase}
-  .grp span{text-align:center;border-top:1.5px solid var(--on-highlight);padding-top:3px}
+  /* margin chart: tighter column gap so every name fits its column;
+     group captions sit inside the chart box, spanning their own columns */
+  #mchart{--cg:6px;--gp:14px}
+  #mchart .plot,#mchart .xl{gap:var(--cg)}
+  #mchart .vb.gap,#mchart .xl span.gap{flex:0 0 var(--gp)}
+  #mchart .xl span{font-size:11px}
+  .grp{display:flex;gap:var(--cg);margin-top:4px;font-size:11px;font-weight:600;color:var(--on-highlight);letter-spacing:.03em;text-transform:uppercase}
+  .grp span{text-align:center;border-top:1.5px solid var(--on-highlight);padding-top:3px;line-height:1.25}
+  .grp .g4{flex:4 1 calc(3 * var(--cg))}
+  .grp .g2{flex:2 1 var(--cg)}
+  .grp .gap{flex:0 0 var(--gp);border-top:0}
 
   /* buyback chart lines */
   .hline{position:absolute;z-index:1;left:0;right:0;height:0;border-top:2px solid var(--title);
@@ -271,6 +279,8 @@
     #bchart .ct-n{display:inline}
     #bchart .xl{gap:3px}
     #bchart .xl span{font-size:10px}
+    #mchart{--cg:4px;--gp:8px;padding:9px 8px 8px}
+    #mchart .xl span{font-size:10px}
     .lg2{flex-direction:column;gap:4px}
     .story,.rt{font-size:16px}
     .qt{font-size:15px}
@@ -764,7 +774,7 @@
   }
 
   /* ---- vertical bar chart helper ---- */
-  function vchart(title, bars, max, h, paid){
+  function vchart(title, bars, max, h, paid, id, foot){
     var cols = "", xs = "";
     bars.forEach(function(b){
       if(b.gap){ cols += '<span class="vb gap"></span>'; xs += '<span class="gap"></span>'; return; }
@@ -773,8 +783,8 @@
         '<span class="col-b' + (b.me && !paid ? " hold" : "") + '" style="height:' + ht.toFixed(1) + 'px"></span></span>';
       xs += '<span' + (b.me ? ' class="me"' : "") + '>' + b.x + '</span>';
     });
-    return '<div class="vc">' + (title ? '<div class="ct">' + title + '</div>' : "") +
-      '<div class="plot" style="height:' + h + 'px">' + cols + '</div><div class="xl">' + xs + '</div></div>';
+    return '<div class="vc"' + (id ? ' id="' + id + '"' : "") + '>' + (title ? '<div class="ct">' + title + '</div>' : "") +
+      '<div class="plot" style="height:' + h + 'px">' + cols + '</div><div class="xl">' + xs + '</div>' + (foot || "") + '</div>';
   }
 
   /* ---- Sign 1, cheap: multiples, deck p35 ---- */
@@ -798,25 +808,30 @@
       { v:4.4, t:"4.4%", x:"Randstad" }, { v:3.3, t:"3.3%", x:"Kelly" }, { v:2.2, t:"2.2%", x:"Manpower" },
       { v:0.7, t:"0.7%", x:"TrueBlue", me:true }, { gap:true },
       { v:2.8, t:"2.8%", x:"TrueBlue 2009" }, { v:2.1, t:"2.1%", x:"TrueBlue 2020" }
-    ], 4.4, 104, paid);
+    ], 4.4, 104, paid, "mchart",
+      '<div class="grp"><span class="g4">Peers and TrueBlue, 2024</span><span class="gap"></span><span class="g2">TrueBlue slump years</span></div>');
     var full = "EBITDA margin. 2024: Randstad 4.4%, Kelly 3.3%, Manpower 2.2%, TrueBlue 0.7%. TrueBlue in past slump years: 2.8% in 2009 and 2.1% in 2020.";
     var hid = "EBITDA margin. 2024: Randstad 4.4%, Kelly 3.3%, Manpower 2.2%, TrueBlue hidden until you answer. TrueBlue in past slump years: 2.8% in 2009 and 2.1% in 2020.";
-    return '<div role="img" aria-label="' + esc(paid ? full : hid) + '" data-aria-paid="' + esc(full) + '"><div aria-hidden="true">' + ch +
-      '<div class="grp" style="margin-top:5px"><span style="flex:4.3 1 0">Peers and TrueBlue, 2024</span><span style="flex:2 1 0">TrueBlue slump years</span></div></div></div>' +
+    return '<div role="img" aria-label="' + esc(paid ? full : hid) + '" data-aria-paid="' + esc(full) + '"><div aria-hidden="true">' + ch + '</div></div>' +
       '<p class="sm">HireQuest is left out: it franchises (other owners run its branches and pay it a fee), so its margin is not comparable.</p>';
   }
 
   /* ---- Sign 3, buybacks: deck p40 and letter p2 ---- */
   function vBuybacks(paid){
-    var H = 124, MAX = 30, inner = H - 22;
+    var H = 146, MAX = 30, inner = H - 22;
     var cols = "", xs = "";
+    var y20 = (20 / MAX * inner), y6 = (6 / MAX * inner);
     BUY.forEach(function(b){
-      cols += '<span class="vb"><span class="v" style="font-size:11px"><span class="cur">$</span>' + b[1].toFixed(2) + '</span><span class="col-b" style="height:' + (b[1] / MAX * inner).toFixed(1) + 'px"></span></span>';
+      /* A price label sits 3px above its bar in a box about 14px tall, with
+         about 3px of space above the figures. If the "about $20" line (2px,
+         from y20 up) would cross the figures, lift the label just clear of it. */
+      var bh = b[1] / MAX * inner, lb = bh + 3, lift = "";
+      if(lb < y20 + 3 && lb + 11 > y20) lift = ";margin-bottom:" + (y20 + 5 - bh).toFixed(1) + "px";
+      cols += '<span class="vb"><span class="v" style="font-size:11px' + lift + '"><span class="cur">$</span>' + b[1].toFixed(2) + '</span><span class="col-b" style="height:' + (b[1] / MAX * inner).toFixed(1) + 'px"></span></span>';
       xs += '<span>' + b[0] + '</span>';
     });
     cols += '<span class="vb"><span class="none25">' + (paid ? "none<br>bought" : '<span class="qv" data-v="none bought">?</span>') + '</span></span>';
     xs += '<span class="me">2025</span>';
-    var y20 = (20 / MAX * inner), y6 = (6 / MAX * inner);
     var base = "Average price paid per share in buybacks: 2016 $19.45, 2017 $24.17, 2018 $25.58, 2019 $21.47, 2020 $15.82, 2021 $26.89, 2022 $27.21, 2023 $18.21, 2024 $10.73. Average across the years: about $20. Share price on 17 Sept 2025: about $6.";
     var full = base + " 2025: no shares bought back.";
     return '<div class="vc" id="bchart" role="img" aria-label="' + esc(paid ? full : base + " 2025 is hidden until you answer.") + '" data-aria-paid="' + esc(full) + '">' +
