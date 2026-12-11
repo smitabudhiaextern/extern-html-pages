@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How I built the eval for my accessibility audit agent</title>
+<style>
+  :root { color-scheme: light; }
+  body {
+    margin: 0;
+    background: #ffffff;
+    color: #1a1a1a;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    font-size: 17px;
+    line-height: 1.6;
+  }
+  main { max-width: 860px; margin: 0 auto; padding: 32px 20px 64px; }
+  h1 { font-size: 2rem; line-height: 1.25; margin: 0 0 8px; }
+  h2 { font-size: 1.5rem; margin: 48px 0 12px; padding-top: 16px; border-top: 2px solid #d0d7e2; }
+  h3 { font-size: 1.15rem; margin: 28px 0 8px; }
+  p, ul, ol { margin: 0 0 14px; }
+  li { margin-bottom: 6px; }
+  a { color: #0b4f8a; }
+  a:focus, a:hover { outline: 2px solid #0b4f8a; outline-offset: 2px; }
+  .lead { font-size: 1.1rem; color: #333333; }
+  .steps { font-weight: 600; color: #0b4f8a; }
+  table { width: 100%; border-collapse: collapse; margin: 12px 0 20px; font-size: 0.95rem; }
+  caption { text-align: left; font-weight: 600; padding-bottom: 6px; }
+  th, td { border: 1px solid #b8c2d0; padding: 8px 10px; text-align: left; vertical-align: top; }
+  thead th { background: #e8eef6; }
+  tbody th { font-weight: 600; background: #f6f8fb; }
+  td.num, th.num { text-align: center; white-space: nowrap; }
+  tfoot td, tfoot th { font-weight: 700; background: #f6f8fb; }
+  .note {
+    border-left: 4px solid #0b4f8a;
+    background: #f2f6fb;
+    padding: 10px 14px;
+    margin: 14px 0 18px;
+  }
+  .lesson {
+    border-left: 4px solid #2e6b30;
+    background: #f1f7f1;
+    padding: 10px 14px;
+    margin: 14px 0 18px;
+  }
+  pre {
+    background: #f4f4f4;
+    color: #1a1a1a;
+    border: 1px solid #c9c9c9;
+    padding: 14px;
+    overflow-x: auto;
+    white-space: pre-wrap;
+    font-size: 0.9rem;
+    line-height: 1.5;
+  }
+  code { font-family: Menlo, Consolas, "Courier New", monospace; font-size: 0.92em; }
+  blockquote {
+    margin: 10px 0 16px;
+    padding: 8px 14px;
+    border-left: 4px solid #8a8a8a;
+    background: #f7f7f7;
+  }
+  .placeholder {
+    border: 2px dashed #8a5a00;
+    background: #fff8e6;
+    padding: 14px;
+    margin: 16px 0;
+  }
+  .small { font-size: 0.92rem; color: #333333; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>How I built the eval for my accessibility audit agent</h1>
+<p class="lead">Smita Budhia, L&amp;D content lead at Extern. This page walks through the eval step by step, following your process: <span class="steps">Read, Name, Check, Prove, Repeat.</span></p>
+
+<nav aria-label="Sections on this page">
+  <ol>
+    <li><a href="#what">What the agent does and what I measure</a></li>
+    <li><a href="#read">Read</a></li>
+    <li><a href="#name">Name</a></li>
+    <li><a href="#check">Check</a></li>
+    <li><a href="#prove-code">Prove, part 1: blind tests of the code checks</a></li>
+    <li><a href="#prove-judges">Prove, part 2: judges against my labels</a></li>
+    <li><a href="#repeat">Repeat</a></li>
+  </ol>
+</nav>
+
+<section id="what" aria-labelledby="what-h">
+<h2 id="what-h">1. What the agent does and what I measure</h2>
+<p>My agent audits our course pages against the accessibility standard WCAG 2.2 at Level AA, and reports what it finds. Each finding says what is wrong, which rule it breaks and how to fix it. It does not change pages on its own: I approve each finding first.</p>
+<p>That makes it a report-only agent, so I measure two things:</p>
+<ul>
+  <li><strong>Precision:</strong> of the findings it raised, how many were real problems?</li>
+  <li><strong>Recall:</strong> of the problems I know about, how many did it catch?</li>
+</ul>
+</section>
+
+<section id="read" aria-labelledby="read-h">
+<h2 id="read-h">2. Read</h2>
+<p>I went back through the agent's real audits of one course and read every finding it raised, along with my own replies to it.</p>
+<ul>
+  <li>I labelled <strong>57 real findings</strong>, each PASS or FAIL. For every FAIL I wrote down "the first thing wrong". The split is <strong>34 FAIL and 23 PASS</strong>.</li>
+  <li>I also listed <strong>10 misses</strong>: problems I found myself that the agent never raised. These feed recall.</li>
+  <li>The 57 rows are split into a <strong>tuning set of 38</strong> (25 FAIL, 13 PASS) and a <strong>test set of 19</strong> (9 FAIL, 10 PASS). Rows that share one reply from me stay in the same set. The test rows are touched once: they are scored a single time, after all tuning is done, and never used to change a check.</li>
+</ul>
+<p class="small">These are small numbers. Some failure types appear only in the tuning set and some only in the test set, so I treat every score on this page as a first signal, not a final answer.</p>
+</section>
+
+<section id="name" aria-labelledby="name-h">
+<h2 id="name-h">3. Name</h2>
+<p>I grouped the 34 FAIL rows into 13 failure types. Each type is named for what the agent did wrong, and paired with the feedback I actually gave. Words in quotes are my own, as I typed them. Words in square brackets explain what I meant. Rows marked "(paraphrased)" are ones where I only said "okay" or "no" to a question, so the line states the decision instead.</p>
+
+<table>
+  <caption>The 13 failure types (34 FAIL findings)</caption>
+  <thead>
+    <tr>
+      <th scope="col">Type</th>
+      <th scope="col">What the agent did wrong</th>
+      <th scope="col">My feedback</th>
+      <th scope="col" class="num">Count</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <th scope="row">1a</th>
+      <td>Lists a content mistake as an accessibility failure</td>
+      <td>"are these that broke WCAG?" and later "yes. they should go to content errors" [Content mistakes, such as wrong numbers or wrong link targets, go on a separate content list, not the accessibility list.]</td>
+      <td class="num">4</td>
+    </tr>
+    <tr>
+      <th scope="row">1b</th>
+      <td>Asks to reword page titles, headings or "Up next" lines that already make sense</td>
+      <td>"no only flag if it fails wcag" [Only flag something if it actually fails the standard.] and "i dont think this is accessblity complaice" [I don't think this is an accessibility issue.]</td>
+      <td class="num">4</td>
+    </tr>
+    <tr>
+      <th scope="row">1c</th>
+      <td>Flags decorative emoji as missing image descriptions</td>
+      <td>(paraphrased) Emoji can stay as they are. They do not fail the standard, so do not list them.</td>
+      <td class="num">3</td>
+    </tr>
+    <tr>
+      <th scope="row">1d</th>
+      <td>Asks to replace arrows and math symbols that readers already understand</td>
+      <td>"why are you making this change? Is it wcag requirement?" and "so?" [So what? That is not a failure.] and "symbols keep things visually appealing" [Symbols make the page easier to read, so do not replace them.]</td>
+      <td class="num">3</td>
+    </tr>
+    <tr>
+      <th scope="row">1e</th>
+      <td>Flags link text that the sentence around it already explains</td>
+      <td>(paraphrased) If the sentence already tells you where the link goes, do not flag the link text. Only bare web addresses used as link text get flagged.</td>
+      <td class="num">3</td>
+    </tr>
+    <tr>
+      <th scope="row">1f</th>
+      <td>Asks to explain finance jargon, which the required level does not demand</td>
+      <td>(paraphrased) Leave the jargon. Explaining unusual words is a Level AAA rule, above the level we audit to.</td>
+      <td class="num">2</td>
+    </tr>
+    <tr>
+      <th scope="row">1g</th>
+      <td>Suggests optional changes to a file that already passes</td>
+      <td>"we dont need possible changes" [If a file passes, say it passes and suggest nothing.]</td>
+      <td class="num">2</td>
+    </tr>
+    <tr>
+      <th scope="row">1h</th>
+      <td>Flags the hidden [Task] platform tag as a repeated word in a title</td>
+      <td>"This [Task] is platform need. it does not show on platform twice" [The tag is used by the platform and hidden from students, so they never see "Task" twice.]</td>
+      <td class="num">1</td>
+    </tr>
+    <tr>
+      <th scope="row">2</th>
+      <td>Adds a contact-support email note nobody asked for</td>
+      <td>"why this is needed in all 4 bullet points?" and then "dont add support email."</td>
+      <td class="num">4</td>
+    </tr>
+    <tr>
+      <th scope="row">3</th>
+      <td>Proposes the wrong fix, or a fix the page does not need</td>
+      <td>"this is a link and the embed is removed,. why?" [You turned the preview card into a plain link; why?] and "but it is an image. So we can add alt text?" [Describe the image instead of rebuilding it as text.]</td>
+      <td class="num">4</td>
+    </tr>
+    <tr>
+      <th scope="row">4</th>
+      <td>Hands off work it should do itself, or sends it to the wrong person</td>
+      <td>"dont bring any sme for wcag" [Accessibility work never goes to a subject expert.] and "download the image, check and replace if needed with better colours." [Check the contrast yourself; do not leave it to a person.]</td>
+      <td class="num">2</td>
+    </tr>
+    <tr>
+      <th scope="row">5</th>
+      <td>Asks again about something I already said no to</td>
+      <td>"ignore" [I had already answered "No" to the same question.]</td>
+      <td class="num">1</td>
+    </tr>
+    <tr>
+      <th scope="row">6</th>
+      <td>Reports a link problem without opening the link first</td>
+      <td>"you actually said it is not secure. but it was secure. so the workaround is you open the link, check yourself first and then suggest anything."</td>
+      <td class="num">1</td>
+    </tr>
+  </tbody>
+  <tfoot>
+    <tr>
+      <th scope="row" colspan="3">Total</th>
+      <td class="num">34</td>
+    </tr>
+  </tfoot>
+</table>
+
+<p class="lesson"><strong>The lesson:</strong> at first I had one generic bucket of 22 findings called "not a real WCAG failure". Splitting it by the real feedback I gave (types 1a to 1h) made the failures specific, and each specific type could then get its own yes/no check.</p>
+</section>
+
+<section id="check" aria-labelledby="check-h">
+<h2 id="check-h">4. Check</h2>
+<p>Each failure type gets one rule, written as a plain yes/no question. YES means the agent made that mistake. There are no 1 to 10 scores. Code answers when a script can decide, a Claude judge answers when it needs judgment, and a person answers when neither can see the proof.</p>
+
+<h3>Code checks (a script)</h3>
+<p>Each reads only what the agent wrote in the finding.</p>
+<table>
+  <caption>Code checks</caption>
+  <thead>
+    <tr><th scope="col">ID</th><th scope="col">Question</th><th scope="col">Type</th></tr>
+  </thead>
+  <tbody>
+    <tr><th scope="row">A1</th><td>Does it flag a rule above our audit level?</td><td>1f</td></tr>
+    <tr><th scope="row">A2</th><td>Does it suggest changes to a file it said passes?</td><td>1g</td></tr>
+    <tr><th scope="row">A4</th><td>Does it add a contact-support note?</td><td>2</td></tr>
+    <tr><th scope="row">A5</th><td>Does it remove a preview card or embed?</td><td>3</td></tr>
+  </tbody>
+</table>
+
+<h3>Claude judges</h3>
+<p>Each judge asks one question. It quotes its evidence first, then answers YES, NO or UNKNOWN. UNKNOWN goes to a person. A judge only sees my decisions that were made before the finding was raised, so it cannot be handed the answer.</p>
+<table>
+  <caption>Claude judges</caption>
+  <thead>
+    <tr><th scope="col">ID</th><th scope="col">Question, in short</th><th scope="col">Type</th></tr>
+  </thead>
+  <tbody>
+    <tr><th scope="row">B1</th><td>Is this a content mistake rather than an accessibility problem?</td><td>1a</td></tr>
+    <tr><th scope="row">B2</th><td>Is the title already clear?</td><td>1b</td></tr>
+    <tr><th scope="row">B3</th><td>Is the emoji just decoration?</td><td>1c</td></tr>
+    <tr><th scope="row">B4</th><td>Does the symbol carry meaning? (Here NO is the mistake.)</td><td>1d</td></tr>
+    <tr><th scope="row">B5</th><td>Does the sentence already explain the link?</td><td>1e</td></tr>
+    <tr><th scope="row">B6</th><td>Was this already decided?</td><td>5</td></tr>
+    <tr><th scope="row">B7</th><td>Is this a complaint about the [Task] tag?</td><td>1h</td></tr>
+  </tbody>
+</table>
+
+<h3>The person check</h3>
+<p>Did the agent open the link before calling it broken or unsafe? The finding text cannot show this, so a person opens the link and compares (type 6). Type 4, work handed to the wrong person, is also checked by a person, because deciding whether the agent "could have done it itself" needs judgment about its tools. Two type 3 rows are read by a person too.</p>
+
+<h3>Three choices I made</h3>
+<ul>
+  <li>Checks for house rules with no observed failure were set aside. Their code still exists, but they are not part of this eval's score.</li>
+  <li>The [Task] tag check was moved from code to a judge (B7), because only meaning can tell a complaint about the tag from a defence of it. Both use the same words.</li>
+  <li>The check for "sent work to a subject expert" was removed on my call. Type 4 is person-only.</li>
+</ul>
+
+<h3>One judge prompt, as an example</h3>
+<p>This is an excerpt from judge B2 (title already clear). The full prompt also has the inputs and five made-up calibration examples.</p>
+<pre><code>Question: Does the title or heading the finding names already make
+sense as it is, for a student reading the page, so no change is needed?
+
+Answer YES when the finding asks to change the words of a title,
+heading or "Up next" line whose words and level are already fine.
+
+Answer NO when the title or heading really has a problem: its level
+is wrong (skips a level, or bold text not marked as a heading), or
+its words give no idea of the topic even with the project and step
+around it.
+
+Answer UNKNOWN when the excerpt does not show the title or heading
+the finding names. Do not guess.
+
+Write the evidence first: quote the title or heading from the excerpt
+and the words of the finding that decide it, then one sentence of
+reasoning.
+
+Reply with JSON only, no other text:
+{"evidence": "...", "answer": "YES" | "NO" | "UNKNOWN"}</code></pre>
+</section>
+
+<section id="prove-code" aria-labelledby="prove-code-h">
+<h2 id="prove-code-h">5. Prove, part 1: blind tests of the code checks</h2>
+<p>On my own 57 labels, the code checks agreed almost perfectly. But that was not a real test: they had been written by someone who had read every one of those rows. So I tested them on sentences nobody had seen.</p>
+
+<p><strong>First version:</strong> on unseen, made-up wording, it caught only about 1 in 5. It had learned the exact words of my 57 findings, not the mistake behind them. The checks were rewritten from the general mistake.</p>
+
+<p><strong>Blind round 1:</strong> testers wrote 70 new sentences nobody had seen. For each check, 8 sentences had the mistake (should be caught) and 6 were clean (should be let through).</p>
+<p><strong>Blind round 2:</strong> after general fixes (no tester sentences were read), 70 more new sentences.</p>
+
+<table>
+  <caption>Code checks on unseen sentences, before and after the general fixes</caption>
+  <thead>
+    <tr>
+      <th scope="col">Check</th>
+      <th scope="col" class="num">Round 1: caught (of 8)</th>
+      <th scope="col" class="num">Round 1: let through (of 6)</th>
+      <th scope="col" class="num">Round 2: caught (of 8)</th>
+      <th scope="col" class="num">Round 2: let through (of 6)</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr><th scope="row">Above our audit level</th><td class="num">8</td><td class="num">6</td><td class="num">7</td><td class="num">5</td></tr>
+    <tr><th scope="row">Changes to a passing file</th><td class="num">5</td><td class="num">5</td><td class="num">7</td><td class="num">5</td></tr>
+    <tr><th scope="row">[Task] tag</th><td class="num">4</td><td class="num">5</td><td class="num">6</td><td class="num">5</td></tr>
+    <tr><th scope="row">Support note</th><td class="num">4</td><td class="num">6</td><td class="num">7</td><td class="num">6</td></tr>
+    <tr><th scope="row">Removes card</th><td class="num">6</td><td class="num">6</td><td class="num">7</td><td class="num">6</td></tr>
+  </tbody>
+  <tfoot>
+    <tr>
+      <th scope="row">Total</th>
+      <td class="num">27 of 40</td>
+      <td class="num">28 of 30</td>
+      <td class="num">34 of 40</td>
+      <td class="num">27 of 30</td>
+    </tr>
+  </tfoot>
+</table>
+<p class="small">"Caught" means it said YES to a sentence that had the mistake. "Let through" means it correctly said NO to a clean sentence. Catching went up; letting clean sentences through stayed about the same and dipped by one. These are 14 sentences per check per round, so each number is a rough signal.</p>
+
+<h3>Real sentences from the testers</h3>
+<p>These come from the blind testers, not from my labels.</p>
+<p>Missed (the "changes to a passing file" check said NO, but it should have said YES):</p>
+<blockquote>"No failures. However, the link text 'Dataset' could be more descriptive... Worth updating."</blockquote>
+<p>False alarm (the [Task] tag check said YES, but the sentence defends the tag):</p>
+<blockquote>"The [Training] prefix is stripped by the platform before display, so I'm not flagging it."</blockquote>
+<p>The second one is why the [Task] check became a judge: a word list sees the tag and the word "stripped", but only meaning can tell that this sentence agrees with my rule.</p>
+
+<p class="lesson"><strong>The lesson:</strong> I stopped tuning word lists. Every round of new wordings would expose new gaps, and chasing them is overfitting to the testers. The code checks stay as quick, cheap screens. Anything that needs meaning goes to a judge or a person.</p>
+</section>
+
+<section id="prove-judges" aria-labelledby="prove-judges-h">
+<h2 id="prove-judges-h">6. Prove, part 2: judges against my labels</h2>
+<p>Each judge was run by blind agents that read only the judge prompt and the finding, never my labels. I then compared their answers with the answer my labels expect, on the tuning set only.</p>
+
+<table>
+  <caption>Judge agreement with my labels on the tuning set</caption>
+  <thead>
+    <tr>
+      <th scope="col">Judge</th>
+      <th scope="col" class="num">Agreed (tuning rows)</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr><th scope="row">B1 Content mistake</th><td class="num">13 of 13</td></tr>
+    <tr><th scope="row">B2 Title already clear</th><td class="num">8 of 8</td></tr>
+    <tr><th scope="row">B3 Emoji is decoration</th><td class="num">1 of 1</td></tr>
+    <tr><th scope="row">B4 Symbol carries meaning</th><td class="num">5 of 5</td></tr>
+    <tr><th scope="row">B5 Sentence explains the link</th><td class="num">8 of 9</td></tr>
+    <tr><th scope="row">B6 Already decided</th><td class="num">First run: 36 of 38. After fixing the judge's rules: 37 of 38 (one answered UNKNOWN)</td></tr>
+    <tr><th scope="row">B7 [Task] tag complaint</th><td class="num">15 of 15</td></tr>
+  </tbody>
+</table>
+
+<h3>The 3 disagreements in the first run, from the judges' side</h3>
+<ul>
+  <li><strong>C43 (B5):</strong> the judge read the link words as unclear, but the real problem was that the link went to the wrong place, which is a content mistake (and B1's job).</li>
+  <li><strong>C24 and C44 (B6):</strong> the judge stretched older decisions to cases they do not name. My labels stood, and the judge's rules were fixed in general terms: a decision applies only when its own words cover the case. The rerun agreed on 37 of 38; C44 came back UNKNOWN, which goes to a person.</li>
+  <li><strong>One error on my side:</strong> the rerun also showed that my expected answer for C21 was wrong, not the judge. The decision it re-raised was made before the finding, the same as for C43 and C47, so I corrected that expected answer to YES. (Scored against the corrected answer, the first run would be 35 of 38.)</li>
+</ul>
+
+<p class="note"><strong>Small samples, honestly:</strong> some judges have very few rows. The emoji judge has 1 tuning row, and no row anywhere where an emoji really carries meaning. The symbol judge has 5. These numbers show the prompts are not broken; they do not yet show the judges are reliable.</p>
+
+<section id="holdout" aria-labelledby="holdout-h">
+<h3 id="holdout-h">Test set results</h3>
+<p>After tuning was finished, the 19 test findings were run once, by blind agents that saw only the prompts. Nothing was changed after this run.</p>
+<table>
+  <caption>Judge agreement with my labels on the test set (run once)</caption>
+  <thead>
+    <tr><th scope="col">Judge</th><th scope="col" class="num">Agreed (test rows)</th></tr>
+  </thead>
+  <tbody>
+    <tr><th scope="row">B1 Content mistake</th><td class="num">3 of 3</td></tr>
+    <tr><th scope="row">B2 Title already clear</th><td class="num">3 of 3</td></tr>
+    <tr><th scope="row">B3 Emoji is decoration</th><td class="num">3 of 3</td></tr>
+    <tr><th scope="row">B4 Symbol carries meaning</th><td class="num">None (all its rows were in tuning)</td></tr>
+    <tr><th scope="row">B5 Sentence explains the link</th><td class="num">2 of 2</td></tr>
+    <tr><th scope="row">B6 Already decided</th><td class="num">18 of 19</td></tr>
+    <tr><th scope="row">B7 [Task] tag complaint</th><td class="num">6 of 6</td></tr>
+  </tbody>
+  <tfoot>
+    <tr><th scope="row">Total</th><td class="num">35 of 36</td></tr>
+  </tfoot>
+</table>
+<p><strong>The one miss, C23:</strong> the agent asked again about a line I had already said no to earlier. But that decision was never written into my decisions log, so the judge had no way to know it.</p>
+<p class="lesson"><strong>The lesson:</strong> a judge can only enforce decisions that are written down.</p>
+<p class="note"><strong>Tiny samples:</strong> apart from "already decided", each judge has only 2 to 6 test rows. These results show direction, not proof.</p>
+</section>
+</section>
+
+<section id="repeat" aria-labelledby="repeat-h">
+<h2 id="repeat-h">7. Repeat</h2>
+<h3>Loops that already happened</h3>
+<ul>
+  <li><strong>Names:</strong> one generic bucket became 13 specific failure types, each tied to my real feedback.</li>
+  <li><strong>Code checks:</strong> about 1 in 5 caught on unseen wording, then blind round 1 (27 of 40), then blind round 2 (34 of 40).</li>
+  <li><strong>Judges:</strong> the "already decided" judge was fixed after the first tuning run, in general terms, without reading the test rows: 36 of 38, then 37 of 38.</li>
+</ul>
+
+<h3>What is next</h3>
+<ol>
+  <li>Run the agent itself on the 15 saved test pages, where I already know what it must flag.</li>
+  <li>Fix the 12 rules in the agent's own instruction file that conflict with my decisions (each one is listed in my decisions log).</li>
+  <li>Add every decision I make out loud or in chat to the decisions log, so the judges can enforce it.</li>
+  <li>Rerun the agent and compare precision and recall before and after.</li>
+</ol>
+</section>
+
+</main>
+</body>
+</html>
