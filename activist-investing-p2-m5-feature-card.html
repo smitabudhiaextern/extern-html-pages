@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Friday shift, Saturday rent</title>
+<link rel="icon" href="data:,">
+<!--
+  Activist Investing, P2, Step 1, Module 5 (Features Eric Wants First): one story card.
+  Modelled on activist-investing-p1-investor-types.html (same styles, fonts, accessibility,
+  no-JS fallback). Question and options approved by Smita (p2-plan.md, Module 5).
+  Sources: Eric's TrueBlue deck page 69 (instant payment within hours of a shift for a
+  5% transaction fee; significant demand from TrueBlue's worker base for faster access to pay);
+  Eric's letter to the board page 5 (many workers live paycheck-to-paycheck).
+  One card only, so there is no counter, no progress dots and no Back/Continue.
+  Nothing on the card gives the answer away: the payoff picture stays hidden until the right pick.
+  Test hook: window.__ex.pick("a"|"b"|"c"), window.__ex.reset(), window.__ex.state().
+-->
+<style>
+  /* EHS x Extern design system, Light format (learning content).
+     Source: output/programs/activist-investing/design-system/project/ */
+  @font-face{font-family:"DM Serif Display";src:url("fonts/ehs-extern/DMSerifDisplay-Regular.woff2") format("woff2");font-weight:400;font-display:swap}
+  @font-face{font-family:Inter;src:url("fonts/ehs-extern/Inter-400.woff2") format("woff2");font-weight:400;font-display:swap}
+  @font-face{font-family:Inter;src:url("fonts/ehs-extern/Inter-600.woff2") format("woff2");font-weight:600;font-display:swap}
+  @font-face{font-family:Inter;src:url("fonts/ehs-extern/Inter-700.woff2") format("woff2");font-weight:700;font-display:swap}
+  :root{
+    --highlight:#E9F0F7;    /* surface-card (ehs-50): cards and panels      */
+    --on-highlight:#2E5F8C; /* ehs-ink: labels, fills, focus ring           */
+    --bg:#FFFFFF;           /* surface: page ground                         */
+    --body:#333333;         /* card-text and body copy (gray-800)           */
+    --title:#000000;        /* ink and card-title                           */
+    --on-action:#FFFFFF;
+    --green:#07A657;        /* highlight: one headline word, 24px and up    */
+    --line:#E4E4E4;         /* line (gray-200): resting borders             */
+    --tint2:#BCD1E6;
+
+    --serif:"DM Serif Display",Georgia,serif;
+    --text:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+
+    --t-fast:160ms;
+    --t-reveal:560ms;
+    --ease-out:cubic-bezier(.2,.7,.3,1);
+    --ease-over:cubic-bezier(.2,.9,.25,1.06);
+    --ease-io:cubic-bezier(.4,0,.2,1);
+  }
+
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  [hidden]{display:none!important}
+  body{
+    background:var(--bg);
+    font-family:var(--text);
+    color:var(--body);
+    display:flex;align-items:center;justify-content:center;
+    -webkit-font-smoothing:antialiased;
+  }
+
+  #stage{width:960px;height:540px;position:relative;transform-origin:center center;flex:0 0 auto}
+  .frame{position:absolute;inset:0;padding:22px 44px 18px;display:flex;flex-direction:column}
+  .frame:focus{outline:none}
+
+  h1{font-family:var(--serif);font-size:27px;line-height:1.12;font-weight:400;letter-spacing:-0.01em;color:var(--title);flex:0 0 auto;margin-bottom:12px}
+  h1 .hl{color:var(--green)}
+
+  .board{flex:1 1 auto;min-height:0;display:grid;grid-template-columns:1fr 420px;gap:20px}
+  .col{min-width:0;min-height:0;display:flex;flex-direction:column}
+
+  /* ---- the real story ---- */
+  .story{flex:0 0 auto;background:var(--highlight);border-radius:14px;padding:12px 14px;
+    font-size:15px;line-height:1.5;color:var(--title)}
+  .anim{flex:1 1 auto;min-height:0;margin-top:10px;display:flex;align-items:center;justify-content:center}
+  .anim svg{width:100%;height:100%;max-height:190px;display:block}
+  .plab{flex:0 0 auto;font-size:11px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;
+    color:var(--on-highlight);margin-bottom:7px}
+
+  /* ---- options ---- */
+  .opts{flex:0 0 auto;display:flex;flex-direction:column;gap:7px}
+  button.opt{
+    font-family:inherit;font-size:15px;line-height:1.35;text-align:left;color:var(--title);
+    background:var(--bg);border:1.5px solid var(--line);border-radius:8px;
+    padding:10px 12px;cursor:pointer;display:flex;gap:9px;align-items:center;
+    transition:background var(--t-fast) var(--ease-out),border-color var(--t-fast) var(--ease-out);
+  }
+  button.opt .g{flex:0 0 auto;width:19px;height:19px;border-radius:50%;
+    border:1.5px solid var(--title);color:var(--title);
+    font-size:10.5px;font-weight:700;line-height:1;display:flex;align-items:center;justify-content:center}
+  button.opt .txt b{font-weight:600}
+  button.opt:hover:not(:disabled){background:var(--highlight);border-color:var(--title)}
+  button.opt:focus-visible{outline:2px solid var(--on-highlight);outline-offset:3px}
+  button.opt:disabled{cursor:default}
+  button.opt.pick .g::before{content:"";width:9px;height:9px;border-radius:50%;background:var(--title)}
+  button.opt.out{background:transparent;border-style:dashed;border-color:var(--line);opacity:.9}
+  button.opt.out .txt{text-decoration:line-through;text-decoration-thickness:1px}
+  button.opt.out .g{border-style:dashed}
+  button.opt.shake{animation:shake 380ms var(--ease-io) 1}
+  @keyframes shake{20%{transform:translateX(-6px)}40%{transform:translateX(6px)}60%{transform:translateX(-4px)}80%{transform:translateX(3px)}}
+
+  .note{flex:0 0 auto;min-height:66px;margin-top:10px;font-size:13.5px;line-height:1.42;color:var(--body)}
+  .note b{color:var(--title);font-weight:600}
+
+  .reveal{flex:0 1 auto;min-height:0;background:var(--highlight);
+    border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:8px}
+  .reveal:focus{outline:2px solid var(--on-highlight);outline-offset:3px}
+  .reveal.in{animation:rin var(--t-reveal) var(--ease-over) both}
+  @keyframes rin{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
+  .rl{font-size:11px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;
+    color:var(--on-highlight);display:flex;align-items:flex-start;gap:6px;line-height:1.4}
+  .rl .ck{flex:0 0 auto;width:15px;height:15px;border-radius:50%;background:var(--on-highlight);color:var(--on-action);
+    font-size:9.5px;display:flex;align-items:center;justify-content:center;letter-spacing:0}
+  .rt{font-size:14.5px;line-height:1.46;color:var(--title)}
+  .rt+.rt{margin-top:-2px}
+  .def{border-top:1px solid var(--tint2);padding-top:7px;font-size:13px;line-height:1.38;color:var(--title)}
+  .def b{font-weight:600}
+
+  /* ---- sources: small, linked ---- */
+  .cred{font-size:11px;line-height:1.35;color:var(--body)}
+  .cred a{color:var(--on-highlight)}
+  .cred a:focus-visible{outline:2px solid var(--on-highlight);outline-offset:3px}
+
+  /* ---- story line art. Every base style is the END state, so reduced motion,
+     or a card already answered, shows the final picture. ---- */
+  .sv .ln{fill:none;stroke:#000000;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+  .sv .ac{stroke:#2E5F8C}
+  .sv .tf{fill:#E9F0F7}
+  .sv .wf{fill:#FFFFFF}
+  .sv .dash{stroke-dasharray:5 5}
+  .sv text{font-family:var(--text);font-size:13px;fill:#333333}
+  .sv text.b{font-weight:700;fill:#000000}
+  .sv text.bi{font-weight:700;fill:#2E5F8C}
+  .sv .fade{animation:fadeIn 420ms var(--ease-out) both;animation-delay:var(--d,0ms)}
+  .sv .pop{transform-box:fill-box;transform-origin:center;animation:pop 300ms var(--ease-over) both;animation-delay:var(--d,0ms)}
+  @keyframes fadeIn{from{opacity:0}}
+  @keyframes pop{from{opacity:0;transform:scale(0)}}
+
+  /* payoff: hidden until the right answer, then plays once */
+  .sv .pay{opacity:0}
+  .sv.paid .pay{opacity:1;animation:fadeIn 420ms var(--ease-out) both;animation-delay:var(--d,0ms)}
+  .sv.paid .wait{opacity:0;transition:opacity 300ms var(--ease-out)}
+  .sv.paid .coin{animation:fly 1000ms var(--ease-io) both;animation-delay:200ms}
+  @keyframes fly{0%{opacity:0;transform:translate(-168px,0px)}15%{opacity:1;transform:translate(-168px,0px)}55%{transform:translate(-84px,-22px)}100%{opacity:1;transform:translate(0px,0px)}}
+  .sv .stamp{transform-box:fill-box;transform-origin:center}
+  .sv.paid .stamp{animation:stampIn 420ms var(--ease-over) both;animation-delay:1150ms}
+  @keyframes stampIn{from{opacity:0;transform:scale(1.5)}}
+  .sv.still *{animation:none!important;transition:none!important}
+
+  .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+  /* ---- under 600px: a portrait restack, not a shrunken slide ---- */
+  @media (max-width:599px){
+    body{display:block;align-items:initial;justify-content:initial;overflow-x:hidden}
+    #stage{width:100%!important;max-width:100%!important;min-width:0!important;
+      height:auto!important;transform:none!important}
+    .frame{position:relative;inset:auto;padding:18px 16px 30px;min-height:100vh}
+    h1{font-size:28px}
+    .board{grid-template-columns:1fr;gap:16px;align-items:start;align-content:start}
+    .story{font-size:16px;padding:12px 14px}
+    .anim{flex:0 0 auto;margin-top:12px}
+    .anim svg{height:auto;max-height:none}
+    .plab{font-size:13px}
+    .sv text{font-size:16px}
+    button.opt{font-size:16px;padding:12px 13px}
+    .note{min-height:0;font-size:15px;margin-top:12px}
+    .reveal{flex:0 0 auto;padding:14px 15px}
+    .rl{font-size:13px}
+    .rt{font-size:16px;line-height:1.5}
+    .def{font-size:15px}
+    .cred{font-size:13px}
+  }
+
+  @media (prefers-reduced-motion:reduce){
+    *{animation:none!important;transition:none!important}
+  }
+</style>
+</head>
+<body>
+
+<div id="stage">
+  <div class="frame" id="frame" tabindex="-1" role="group" aria-label="Friday shift, Saturday rent">
+    <h1 id="h1"></h1>
+    <div class="board" id="board"></div>
+    <div class="sr" id="live" role="status" aria-live="polite"></div>
+  </div>
+</div>
+
+<noscript>
+  <style>
+    #stage{display:none!important}
+    html,body{height:auto}
+    body{display:block!important;align-items:initial!important;justify-content:initial!important;overflow-x:hidden}
+    .nsf{max-width:760px;margin:0 auto;padding:28px 22px 48px;font-size:17px;line-height:1.55;color:#333333;font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+    .nsf h2{font-family:"DM Serif Display",Georgia,serif;font-weight:400;font-size:28px;color:#000000;margin-bottom:12px}
+    .nsf p{margin-bottom:12px}
+    .nsf ol{margin:0 0 12px 22px}
+    .nsf a{color:#2E5F8C}
+  </style>
+  <div class="nsf">
+    <h2>Friday shift, Saturday rent</h2>
+    <p>A worker finishes a shift on Friday. Rent is due on Saturday. Which feature helps most?</p>
+    <ol type="A">
+      <li>Instant payment: get your pay soon after a shift</li>
+      <li>A leaderboard: a list that ranks users, like a score table in a game</li>
+      <li>Referrals: invite a friend to join the app</li>
+    </ol>
+    <p><b>Answer: A, instant payment.</b> Many TrueBlue workers live paycheck to paycheck. A paycheck is the money a worker is paid for their work. Living paycheck to paycheck means each one goes on bills, so little or nothing is saved. If this worker's pay arrives after Saturday, the rent could be late.</p>
+    <p>Eric sees significant demand from TrueBlue's workers for faster access to pay. He asks TrueBlue to offer instant payment within hours of a shift, for a 5% transaction fee.</p>
+    <p><b>Transaction fee:</b> a small charge for making a payment. A 5% fee is $5 for every $100.</p>
+    <p>Not B: a leaderboard can make the app more fun and bring workers back. But a place on a list does not get this worker's pay to them before Saturday.</p>
+    <p>Not C: inviting a friend can help TrueBlue find more workers. But it does not get this worker's pay to them before Saturday.</p>
+    <p>Sources: <a href="https://drive.google.com/file/d/19GcyrcavSm4UFAY3bVUH5033J6zUrEFW/view" target="_blank" rel="noopener">Eric's deck, page 69</a>, <a href="https://hedgefundalpha.com/stocks/ehs-letter-presentation-trueblue/" target="_blank" rel="noopener">Eric's letter to the board, page 5</a></p>
+  </div>
+</noscript>
+
+<script>
+(function(){
+  "use strict";
+
+  /* ---------------- story line art ----------------
+     viewBox 400x170. Friday's calendar page (shift done) and Saturday's (rent due),
+     with a dashed gap between them. Elements marked "pay" stay hidden until the
+     right answer: then a coin of pay flies from Friday to Saturday and
+     "Within hours" stamps in. Base styles are the end state. */
+  function a(d){ return ' data-d="' + d + '"'; }
+  function applyTimings(root){
+    Array.prototype.forEach.call(root.querySelectorAll("[data-d]"), function(n){
+      n.style.setProperty("--d", n.dataset.d + "ms");
+    });
+  }
+  function page(x, day){
+    return '<rect class="ln wf" x="' + x + '" y="34" width="110" height="104" rx="8"/>' +
+      '<path class="ln tf" d="M' + x + ' 62 L' + x + ' 42 Q' + x + ' 34 ' + (x+8) + ' 34 L' + (x+102) + ' 34 Q' + (x+110) + ' 34 ' + (x+110) + ' 42 L' + (x+110) + ' 62 Z"/>' +
+      '<path class="ln" d="M' + (x+28) + ' 26 L' + (x+28) + ' 40 M' + (x+82) + ' 26 L' + (x+82) + ' 40"/>' +
+      '<text class="b" x="' + (x+55) + '" y="53" text-anchor="middle">' + day + '</text>';
+  }
+  var ART = (function(){
+    var h = "";
+    /* Friday: shift done */
+    h += '<g class="fade"' + a(0) + '>' + page(14, "Friday") +
+      '<path class="ln ac" d="M47 98 L62 112 L91 80" style="stroke-width:3"/>' +
+      '<text x="69" y="158" text-anchor="middle">Shift done</text></g>';
+    /* Saturday: rent due */
+    h += '<g class="fade"' + a(350) + '>' + page(276, "Saturday") +
+      '<path class="ln" d="M309 98 L331 78 L353 98 M314 94 L314 124 L348 124 L348 94"/>' +
+      '<rect class="ln" x="325" y="106" width="12" height="18" style="stroke-width:1.5"/>' +
+      '<text x="331" y="158" text-anchor="middle">Rent due</text></g>';
+    /* The gap between them: before the answer, an open question */
+    h += '<path class="ln dash fade" d="M134 88 L266 88"' + a(700) + '/>';
+    h += '<text class="b wait fade" x="200" y="76" text-anchor="middle" style="font-size:20px"' + a(800) + '>?</text>';
+    /* Payoff: pay arrives within hours */
+    h += '<g class="pay coin"><circle class="ln ac tf" cx="246" cy="88" r="13"/>' +
+      '<text class="bi" x="246" y="93" text-anchor="middle" style="font-size:14px">$</text></g>';
+    h += '<g class="pay stamp"><g transform="rotate(-4 200 128)"><rect class="ln ac" x="146" y="114" width="108" height="28" rx="4" style="fill:#FFFFFF"/>' +
+      '<text class="bi" x="200" y="133" text-anchor="middle">Within hours</text></g></g>';
+    return '<svg class="sv" viewBox="0 0 400 170" aria-hidden="true">' + h + '</svg>';
+  })();
+
+  /* ---------------- content ----------------
+     Question and options: approved plan (Smita, 14 Dec 2026), word for word.
+     Answer: Eric's deck p69 and letter to the board p5. */
+  var DECK = "https://drive.google.com/file/d/19GcyrcavSm4UFAY3bVUH5033J6zUrEFW/view";
+  var LETTER = "https://hedgefundalpha.com/stocks/ehs-letter-presentation-trueblue/";
+  var S = {
+    id:"rent",
+    h1:"Friday shift, Saturday rent", hl:"rent",
+    story:"A worker finishes a shift on Friday. Rent is due on Saturday. Which feature helps most?",
+    opts:[
+      { id:"a", L:"A", name:"Instant payment", txt:"get your pay soon after a shift", ok:true },
+      { id:"b", L:"B", name:"A leaderboard", txt:"a list that ranks users, like a score table in a game", ok:false,
+        why:"A leaderboard can make the app more fun and bring workers back. But a place on a list does not get this worker's pay to them before Saturday." },
+      { id:"c", L:"C", name:"Referrals", txt:"invite a friend to join the app", ok:false,
+        why:"Inviting a friend can help TrueBlue find more workers. But it does not get this worker's pay to them before Saturday." }
+    ],
+    reveal:{
+      txt:[ "Many TrueBlue workers live paycheck to paycheck. A paycheck is the money a worker is paid for their work. Living paycheck to paycheck means each one goes on bills, so little or nothing is saved. If this worker's pay arrives after Saturday, the rent could be late.",
+            "Eric sees significant demand from TrueBlue's workers for faster access to pay. He asks TrueBlue to offer instant payment within hours of a shift, for a 5% transaction fee." ],
+      def:{ term:"Transaction fee", txt:"a small charge for making a payment. A 5% fee is $5 for every $100." },
+      links:[ { t:"Eric's deck, page 69", href:DECK },
+              { t:"Eric's letter to the board, page 5", href:LETTER } ]
+    }
+  };
+
+  /* ---------------- state ---------------- */
+  var KEY = "activist-investing-p2-m5-feature-card-v1";
+  function isPlain(o){ return !!o && typeof o === "object" && !Array.isArray(o); }
+  function blank(){ return { answered:false, out:{} }; }
+  function load(){
+    try{
+      var raw = JSON.parse(localStorage.getItem(KEY));
+      if(!isPlain(raw)) return blank();
+      return { answered: raw.answered === true, out: isPlain(raw.out) ? raw.out : {} };
+    }catch(e){ return blank(); }
+  }
+  function save(o){ try{ localStorage.setItem(KEY, JSON.stringify(o)); }catch(e){} }
+  var st = load();
+
+  var reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var GLYPH = { out:"✕", ok:"✓" };
+
+  (function validate(){
+    var ok = 0, problems = [];
+    S.opts.forEach(function(o){ if(o.ok) ok++; else if(!o.why) problems.push('option "' + o.id + '" has no why'); });
+    if(ok !== 1) problems.push(ok + " correct options, needs exactly 1");
+    if(problems.length){
+      document.getElementById("board").innerHTML = '<div class="col"><p><b>This card has authoring errors:</b> ' + problems.join("; ") + '</p></div>';
+      throw new Error("card data invalid: " + problems.join("; "));
+    }
+  })();
+
+  var el = { frame:document.getElementById("frame"), h1:document.getElementById("h1"),
+             board:document.getElementById("board"), live:document.getElementById("live") };
+
+  function esc(s){ return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
+  function say(m){ el.live.textContent = m; }
+  function rightOpt(){ var r = null; S.opts.forEach(function(o){ if(o.ok) r = o; }); return r; }
+
+  function srcLinks(list){
+    return '<div class="cred">Sources: ' + list.map(function(x){
+      return '<a href="' + x.href + '" target="_blank" rel="noopener">' + esc(x.t) + '<span class="sr"> (opens in a new tab)</span></a>';
+    }).join(", ") + '</div>';
+  }
+
+  function optsHTML(){
+    return '<div class="opts">' + S.opts.map(function(o){
+      var out = st.out[o.id];
+      return '<button class="opt' + (out ? " out" : "") + '" type="button" data-o="' + o.id + '"' +
+        (out ? ' disabled aria-disabled="true"' : "") + '>' +
+        '<span class="g" aria-hidden="true">' + (out ? GLYPH.out : o.L) + '</span>' +
+        '<span class="sr">' + o.L + ': </span>' +
+        '<span class="txt"><b>' + esc(o.name) + ':</b> ' + esc(o.txt) + '</span></button>';
+    }).join("") + '</div>';
+  }
+
+  function priorNote(){
+    var last = null;
+    S.opts.forEach(function(o){ if(st.out[o.id]) last = o; });
+    return last ? "<b>Not quite.</b> " + esc(last.why) + " Try again." : "";
+  }
+
+  function revealHTML(){
+    var r = S.reveal, o = rightOpt();
+    return '<div class="rl"><span class="ck" aria-hidden="true">' + GLYPH.ok + '</span><span>Right: ' + o.L + ', ' + esc(o.name) + '</span></div>' +
+      r.txt.map(function(t){ return '<div class="rt">' + esc(t) + '</div>'; }).join("") +
+      '<div class="def"><b>' + esc(r.def.term) + ':</b> ' + esc(r.def.txt) + '</div>' +
+      srcLinks(r.links);
+  }
+
+  function render(){
+    var k0 = S.h1.indexOf(S.hl);
+    el.h1.innerHTML = esc(S.h1.slice(0,k0)) + '<span class="hl">' + esc(S.hl) + '</span>' + esc(S.h1.slice(k0 + S.hl.length));
+    var left = '<div class="col"><div class="story">' + esc(S.story) + '</div><div class="anim">' + ART + '</div></div>';
+    var right = '<div class="col">' +
+      '<div id="ask"' + (st.answered ? " hidden" : "") + '>' +
+        '<div class="plab">Pick one</div>' + optsHTML() +
+        '<div class="note" id="note" role="status" aria-live="polite">' + priorNote() + '</div>' +
+      '</div>' +
+      '<div class="reveal" tabindex="-1"' + (st.answered ? "" : " hidden") + '>' + (st.answered ? revealHTML() : "") + '</div></div>';
+    el.board.innerHTML = left + right;
+    var sv = el.board.querySelector(".sv");
+    applyTimings(sv);
+    if(st.answered) sv.classList.add("still", "paid");
+    else wireOpts();
+  }
+
+  function wireOpts(){
+    var note = el.board.querySelector("#note");
+    Array.prototype.forEach.call(el.board.querySelectorAll("button.opt"), function(b){
+      b.addEventListener("click", function(){
+        var o = null;
+        S.opts.forEach(function(x){ if(x.id === b.dataset.o) o = x; });
+        if(!o) return;
+        if(o.ok){ b.classList.add("pick"); commit(); return; }
+        /* A wrong answer gets a light shake, a strike-through and a kind reason.
+           The right option is never ruled out, so there is always one left. */
+        b.classList.add("out");
+        if(!reduce){ b.classList.remove("shake"); void b.offsetWidth; b.classList.add("shake"); }
+        b.disabled = true;
+        b.setAttribute("aria-disabled","true");
+        b.querySelector(".g").textContent = GLYPH.out;
+        note.innerHTML = "<b>Not quite.</b> " + esc(o.why) + " Try again.";
+        st.out[o.id] = 1;
+        save(st);
+        var live = el.board.querySelector("button.opt:not(:disabled)");
+        if(live) live.focus();
+        say(note.textContent);
+      });
+    });
+  }
+
+  function commit(){
+    st.answered = true;
+    save(st);
+    var ask = el.board.querySelector("#ask"), rv = el.board.querySelector(".reveal");
+    rv.innerHTML = revealHTML();
+    ask.hidden = true;
+    rv.hidden = false;
+    if(!reduce){ rv.classList.remove("in"); void rv.offsetWidth; rv.classList.add("in"); }
+    el.board.querySelector(".sv").classList.add("paid");
+    rv.focus();
+    say("Right. " + S.reveal.txt.join(" ") + " " + S.reveal.def.term + ": " + S.reveal.def.txt);
+  }
+
+  /* ---------------- scale the fixed canvas down to fit, never up ---------------- */
+  var stage = document.getElementById("stage");
+  function fit(){
+    if(window.matchMedia("(max-width:599px)").matches){ stage.style.transform = ""; return; }
+    var s = Math.min(window.innerWidth / 960, window.innerHeight / 540, 1);
+    stage.style.transform = "scale(" + s + ")";
+  }
+  window.addEventListener("resize", fit);
+
+  render();
+  fit();
+
+  /* ---------------- the QA hook ---------------- */
+  window.__ex = {
+    pick:function(id){
+      var b = el.board.querySelector('button.opt[data-o="' + id + '"]:not(:disabled)');
+      if(b) b.click();
+      return !!b;
+    },
+    reset:function(){ st = blank(); save(st); render(); },
+    state:function(){ return { answered:st.answered, out:st.out }; }
+  };
+})();
+</script>
+</body>
+</html>
