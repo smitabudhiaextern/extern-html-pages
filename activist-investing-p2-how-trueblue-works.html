@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How TrueBlue works</title>
+<link rel="icon" href="data:,">
+<!--
+  Activist Investing, P2, Step 1, module 2 (TrueBlue's app and its users): a short story deck.
+  The story text is Smita's approved wording (23 December 2026), split across slides word for word.
+  Joseph, Maria and the warehouse are made up. The phone screens are simple drawings, not JobStack's
+  real logo or screens. No dollar figures: the money slide uses bar lengths only, with no numbers.
+  EHS x Extern, Light format, colours only from deck-palette.json.
+
+  Verify before shipping, both gates, every time:
+    node .claude/skills/build-html-slides/scripts/lint-deck.mjs this-deck.html
+    node .claude/skills/build-html-slides/scripts/measure-fit.mjs this-deck.html
+-->
+<style>
+  @font-face{font-family:"DM Serif Display";src:url("fonts/ehs-extern/DMSerifDisplay-Regular.woff2") format("woff2");font-weight:400;font-display:swap}
+  @font-face{font-family:Inter;src:url("fonts/ehs-extern/Inter-400.woff2") format("woff2");font-weight:400;font-display:swap}
+  @font-face{font-family:Inter;src:url("fonts/ehs-extern/Inter-600.woff2") format("woff2");font-weight:600;font-display:swap}
+  @font-face{font-family:Inter;src:url("fonts/ehs-extern/Inter-700.woff2") format("woff2");font-weight:700;font-display:swap}
+  :root{
+    --highlight:#E9F0F7;    /* surface-card (ehs-50)                    */
+    --on-highlight:#2E5F8C; /* ehs-ink: labels, fills, focus ring       */
+    --bg:#FFFFFF;
+    --body:#333333;
+    --title:#000000;
+    --action:#000000;
+    --on-action:#FFFFFF;
+    --green:#07A657;        /* one headline word, 24px and up, on white */
+    --mint:#B5F7C9;
+    --caption:#666666;
+    --line:#E4E4E4;
+    --tint2:#BCD1E6;
+    --tint3:#D6E2EE;
+    --gray:#F2F2F2;
+
+    --serif:"DM Serif Display",Georgia,serif;
+    --text:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+
+    --t-fast:160ms;
+    --ease-out:cubic-bezier(.2,.7,.3,1);
+    --ease-over:cubic-bezier(.2,.9,.25,1.06);
+  }
+
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  [hidden]{display:none!important}
+  body{background:var(--bg);font-family:var(--text);color:var(--body);
+    display:flex;align-items:center;justify-content:center;-webkit-font-smoothing:antialiased}
+
+  #stage{width:960px;height:540px;position:relative;transform-origin:center center;flex:0 0 auto}
+  .frame{position:absolute;inset:0;padding:16px 32px 12px;display:flex;flex-direction:column}
+  .frame:focus{outline:none}
+
+  /* dots only: no counter text */
+  .top{flex:0 0 auto;display:flex;align-items:center;gap:11px;margin-bottom:9px;height:12px}
+  .segs{display:flex;gap:6px;align-items:center}
+  .segs i{display:block;width:8px;height:8px;border-radius:50%;background:var(--tint2);transition:background var(--t-fast) var(--ease-out)}
+  .segs i.on{background:var(--on-highlight)}
+  .segs i.here{background:var(--title);width:11px;height:11px}
+
+  h1{font-family:var(--serif);font-size:30px;line-height:1.12;font-weight:400;letter-spacing:-0.01em;color:var(--title);flex:0 0 auto;margin-bottom:12px}
+  h1 .hl{color:var(--green)}
+
+  .board{flex:1 1 auto;min-height:0;display:grid;grid-template-columns:1fr 440px;gap:22px}
+  .board.wide{grid-template-columns:320px 1fr}
+  .col{min-width:0;min-height:0;display:flex;flex-direction:column}
+
+  .story{border-radius:14px;padding:16px 20px;display:flex;flex-direction:column;gap:14px;align-self:start}
+  .story p{font-size:19px;line-height:1.5;color:var(--title)}
+  .story p b{font-weight:700}
+  .vis{flex:1 1 auto;min-height:0;border-radius:14px;padding:10px;display:flex;flex-direction:column;justify-content:center;align-items:center}
+  .vis svg{width:100%;height:auto;max-height:100%;display:block}
+
+  .bg-ice{background:var(--highlight)}
+  .bg-mint{background:var(--mint)}
+  .bg-steel{background:var(--tint3)}
+  .bg-gray{background:var(--gray)}
+  .bg-white{background:var(--bg);border:1.5px solid var(--line)}
+
+  /* drawings */
+  .sv text{font-family:var(--text);font-size:17px;fill:#333333}
+  .sv text.b{font-weight:700;fill:#000000}
+  .sv text.ink{font-weight:700;fill:#2E5F8C}
+  .sv text.w{font-weight:700;fill:#FFFFFF}
+  .sv text.cap{fill:#2E5F8C;font-size:16px}
+  .sv text.big{font-size:19px}
+  .sv .ln{fill:none;stroke:#000000;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+
+  /* entrance animations: quick, once, under 1s each. Base styles are the end state. */
+  .a-pop{transform-box:fill-box;transform-origin:center;animation:pop 360ms var(--ease-over) both;animation-delay:var(--d,0ms)}
+  .a-fade{animation:fadeIn 420ms var(--ease-out) both;animation-delay:var(--d,0ms)}
+  .a-up{animation:up 420ms var(--ease-out) both;animation-delay:var(--d,0ms)}
+  .a-gx{transform-box:fill-box;transform-origin:0% 50%;animation:gx 750ms var(--ease-out) both;animation-delay:var(--d,0ms)}
+  .a-slide{animation:slide 800ms var(--ease-out) both;animation-delay:var(--d,0ms)}
+  @keyframes pop{from{opacity:0;transform:scale(.3)}}
+  @keyframes fadeIn{from{opacity:0}}
+  @keyframes up{from{opacity:0;transform:translateY(8px)}}
+  @keyframes gx{from{transform:scaleX(0)}}
+  @keyframes slide{from{opacity:0;transform:translateX(-48px)}}
+
+  .bar{margin-top:auto;flex:0 0 auto;display:flex;align-items:center;gap:10px;min-height:52px;padding-top:9px}
+  button.nav{font-family:inherit;font-size:16px;font-weight:600;padding:8px 18px;border-radius:8px;cursor:pointer;flex:0 0 auto;
+    border:2px solid var(--action);background:var(--action);color:var(--on-action);transition:opacity var(--t-fast) var(--ease-out)}
+  button.nav.ghost{background:transparent;color:var(--title)}
+  button.nav:disabled{opacity:.34;cursor:not-allowed}
+  button.nav:focus-visible{outline:2px solid var(--on-highlight);outline-offset:3px}
+
+  .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+  /* under 600px: a portrait restack, not a shrunken slide */
+  @media (max-width:599px){
+    body{display:block;align-items:initial;justify-content:initial;overflow-x:hidden}
+    #stage{width:100%!important;max-width:100%!important;min-width:0!important;height:auto!important;transform:none!important}
+    .frame{position:relative;inset:auto;padding:18px 16px 30px;min-height:100vh}
+    h1{font-size:28px}
+    .board,.board.wide{grid-template-columns:1fr;gap:16px;align-items:start;align-content:start}
+    .story{padding:14px 16px}
+    .story p{font-size:18px}
+    .vis{flex:0 0 auto;padding:10px 4px}
+    .vis svg.narrow{max-width:280px}
+    .bar{margin-top:18px;min-height:0}
+    button.nav{padding:13px 20px}
+  }
+
+  @media (prefers-reduced-motion:reduce){
+    *{animation:none!important;transition:none!important}
+  }
+</style>
+</head>
+<body>
+
+<div id="stage">
+  <div class="frame" id="frame" tabindex="-1" role="group" aria-label="How TrueBlue works">
+    <div class="top">
+      <span class="segs" id="prog" aria-hidden="true"></span>
+    </div>
+    <h1 id="h1"></h1>
+    <div class="board" id="board"></div>
+    <div class="bar">
+      <button class="nav ghost" id="back" type="button">Back</button>
+      <button class="nav" id="next" type="button">Next</button>
+    </div>
+    <div class="sr" id="live" role="status" aria-live="polite"></div>
+  </div>
+</div>
+
+<noscript>
+  <style>
+    #stage{display:none!important}
+    html,body{height:auto}
+    body{display:block!important;align-items:initial!important;justify-content:initial!important;overflow-x:hidden}
+    .nsf{max-width:760px;margin:0 auto;padding:28px 22px 48px;font-size:17px;line-height:1.55;color:#333333;font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+    .nsf h2{font-family:"DM Serif Display",Georgia,serif;font-weight:400;font-size:28px;color:#000000;margin-bottom:12px}
+    .nsf h3{font-size:17px;color:#000000;margin:20px 0 6px}
+    .nsf p{margin-bottom:12px}
+  </style>
+  <div class="nsf">
+    <h2>How TrueBlue works</h2>
+
+    <h3>Joseph's busy week</h3>
+    <p>Joseph runs a warehouse. Next week is his busiest week of the year: hundreds of orders have to be packed and sent out. His own team can't do it all, so he needs 10 extra packers, just for that week.</p>
+
+    <h3>Joseph asks TrueBlue</h3>
+    <p>Joseph doesn't have time to find and hire 10 people himself. So he asks TrueBlue. He opens JobStack, TrueBlue's app, and types what he needs: 10 packers, at his warehouse, Monday to Friday, 8am to 4pm.</p>
+
+    <h3>Maria books the shifts</h3>
+    <p>Across town, Maria is looking for work. She opens JobStack on her phone, sees the packing shifts at Joseph's warehouse and books them. Joseph looks over the workers who booked and picks the ones he wants.</p>
+
+    <h3>Maria works and gets paid</h3>
+    <p>Maria works her shifts and logs her hours in the app. Joseph checks the hours and approves them, and Maria gets paid.</p>
+
+    <h3>How TrueBlue makes money</h3>
+    <p>How does TrueBlue make money? It charges Joseph more than it pays Maria. The difference is what TrueBlue keeps.</p>
+  </div>
+</noscript>
+
+<script>
+(function(){
+  "use strict";
+
+  function esc(s){ return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
+  function rich(s){ return esc(s).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>"); }
+  var mq = window.matchMedia("(max-width:599px)");
+  function svg(w, h, inner, label){
+    return '<svg class="sv" viewBox="0 0 ' + w + ' ' + h + '" role="img" aria-label="' + esc(label) + '">' + inner + '</svg>';
+  }
+  function svgBox(vb, inner, label, cls){
+    return '<svg class="sv ' + cls + '" viewBox="' + vb + '" role="img" aria-label="' + esc(label) + '">' + inner + '</svg>';
+  }
+  function d(ms){ return ' data-d="' + ms + '"'; }
+  function T(x, y, s, cls, anchor, extra){
+    return '<text' + (cls ? ' class="' + cls + '"' : '') + ' x="' + x + '" y="' + y + '"' + (anchor ? ' text-anchor="' + anchor + '"' : '') + (extra || '') + '>' + s + '</text>';
+  }
+  var K = 'stroke:#000000;stroke-width:2';
+  var SM = ' style="font-size:16px"';
+
+  /* a flat figure: head, hair, shirt. hair "m" is short, "f" is long */
+  function person(x, y, shirt, hair, name){
+    var h = '<rect x="' + (x - 24) + '" y="' + (y + 20) + '" width="48" height="46" rx="16" style="fill:' + shirt + ';' + K + '"/>';
+    if(hair === "f") h += '<path d="M' + (x - 19) + ' ' + (y + 22) + ' L' + (x - 19) + ' ' + y + ' A19 19 0 0 1 ' + (x + 19) + ' ' + y + ' L' + (x + 19) + ' ' + (y + 22) + ' Z" style="fill:#000000"/>';
+    h += '<circle cx="' + x + '" cy="' + y + '" r="16" style="fill:#FFFFFF;' + K + '"/>';
+    if(hair === "m") h += '<path d="M' + (x - 16) + ' ' + (y - 1) + ' A16 16 0 0 1 ' + (x + 16) + ' ' + (y - 1) + ' Q' + x + ' ' + (y - 9) + ' ' + (x - 16) + ' ' + (y - 1) + ' Z" style="fill:#000000"/>';
+    else h += '<path d="M' + (x - 16) + ' ' + (y + 1) + ' A16 16 0 0 1 ' + (x + 16) + ' ' + (y + 1) + ' Q' + (x + 4) + ' ' + (y - 8) + ' ' + (x - 16) + ' ' + (y + 1) + ' Z" style="fill:#000000"/>';
+    h += '<circle cx="' + (x - 5) + '" cy="' + (y + 3) + '" r="1.8" style="fill:#000000"/><circle cx="' + (x + 5) + '" cy="' + (y + 3) + '" r="1.8" style="fill:#000000"/>';
+    h += '<path class="ln" d="M' + (x - 5) + ' ' + (y + 9) + ' Q' + x + ' ' + (y + 12) + ' ' + (x + 5) + ' ' + (y + 9) + '" style="stroke-width:1.5"/>';
+    if(name) h += T(x, y + 90, name, "b", "middle");
+    return h;
+  }
+  /* a phone: black body, white screen, navy top bar with the app's name in plain text */
+  function phone(x, y, w, h){
+    var s = '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" rx="26" style="fill:#000000"/>';
+    s += '<rect x="' + (x + 10) + '" y="' + (y + 12) + '" width="' + (w - 20) + '" height="' + (h - 24) + '" rx="16" style="fill:#FFFFFF"/>';
+    s += '<path d="M' + (x + 10) + ' ' + (y + 54) + ' L' + (x + 10) + ' ' + (y + 28) + ' Q' + (x + 10) + ' ' + (y + 12) + ' ' + (x + 26) + ' ' + (y + 12) + ' L' + (x + w - 26) + ' ' + (y + 12) + ' Q' + (x + w - 10) + ' ' + (y + 12) + ' ' + (x + w - 10) + ' ' + (y + 28) + ' L' + (x + w - 10) + ' ' + (y + 54) + ' Z" style="fill:#1B3A5C"/>';
+    s += T(x + w / 2, y + 39, "JobStack", "w", "middle");
+    return s;
+  }
+  function tick(cx, cy, r){
+    return '<circle cx="' + cx + '" cy="' + cy + '" r="' + r + '" style="fill:#07A657"/>' +
+      '<path d="M' + (cx - r * .45) + ' ' + cy + ' L' + (cx - r * .1) + ' ' + (cy + r * .38) + ' L' + (cx + r * .5) + ' ' + (cy - r * .35) + '" style="fill:none;stroke:#FFFFFF;stroke-width:3;stroke-linecap:round;stroke-linejoin:round"/>';
+  }
+  function note(x, y){
+    return '<rect x="' + x + '" y="' + y + '" width="46" height="28" rx="4" style="fill:#B5F7C9;stroke:#000000;stroke-width:1.5"/>' +
+      '<circle cx="' + (x + 23) + '" cy="' + (y + 14) + '" r="8" style="fill:none;stroke:#07A657;stroke-width:2"/>';
+  }
+
+  var DRAW = {};
+
+  /* 1: the warehouse, a pile of orders, Joseph, and 10 empty places for packers */
+  DRAW.week = function(){
+    var h = "";
+    h += '<g class="a-fade"' + d(100) + '><path d="M8 110 L103 60 L198 110 Z" style="fill:#BCD1E6;' + K + ';stroke-linejoin:round"/>' +
+      '<rect x="16" y="110" width="174" height="124" style="fill:#FFFFFF;' + K + '"/>' +
+      '<rect x="68" y="160" width="70" height="74" style="fill:#E9F0F7;' + K + '"/>' +
+      '<path class="ln" d="M68 178 H138 M68 196 H138 M68 214 H138" style="stroke-width:1.5"/></g>';
+    h += T(103, 262, "Joseph's warehouse", "b", "middle");
+    /* a pile of boxes: the orders */
+    var boxes = [[202,204],[236,204],[270,204],[219,176],[253,176],[236,148]];
+    boxes.forEach(function(b, k){
+      h += '<g class="a-pop"' + d(350 + k * 110) + '><rect x="' + b[0] + '" y="' + b[1] + '" width="34" height="28" rx="2" style="fill:#A8CBEA;stroke:#000000;stroke-width:1.5"/>' +
+        '<path d="M' + (b[0] + 17) + ' ' + b[1] + ' V' + (b[1] + 10) + '" style="stroke:#000000;stroke-width:1.5"/></g>';
+    });
+    h += T(253, 262, "orders", "cap", "middle");
+    h += '<g class="a-fade"' + d(200) + '>' + person(342, 150, "#2E5F8C", "m", "") + '</g>';
+    h += T(342, 238, "Joseph", "b", "middle");
+    /* calendar */
+    h += '<g class="a-pop"' + d(500) + '><rect x="232" y="12" width="140" height="70" rx="8" style="fill:#FFFFFF;' + K + '"/>' +
+      '<path d="M232 40 V20 Q232 12 240 12 H364 Q372 12 372 20 V40 Z" style="fill:#1B3A5C"/>' +
+      T(302, 32, "Next week", "w", "middle", ' style="font-size:16px"') + T(302, 66, "Busiest week", "b", "middle", ' style="font-size:16px"') + '</g>';
+    /* 10 empty places */
+    h += T(14, 300, "10 extra packers", "ink", "");
+    for(var k = 0; k < 10; k++){
+      var x = 30 + k * 35;
+      h += '<g class="a-pop"' + d(1100 + k * 70) + '><circle cx="' + x + '" cy="322" r="8" style="fill:#FFFFFF;stroke:#2E5F8C;stroke-width:2;stroke-dasharray:3 3"/>' +
+        '<rect x="' + (x - 12) + '" y="333" width="24" height="20" rx="8" style="fill:#FFFFFF;stroke:#2E5F8C;stroke-width:2;stroke-dasharray:3 3"/></g>';
+    }
+    return svg(380, 360, h, "Joseph stands next to his warehouse and a pile of boxes: the orders. A calendar says Next week, busiest week. Below, 10 empty dashed figures stand for the 10 extra packers he needs.");
+  };
+
+  /* 2: Joseph's request typed into the app. On a phone screen, the drawing shows the phone only. */
+  DRAW.request = function(m){
+    var h = "";
+    if(!m){
+      h += '<g class="a-fade"' + d(100) + '>' + person(62, 170, "#2E5F8C", "m", "Joseph") + '</g>';
+      h += '<path class="ln a-fade" d="M100 186 L130 186 M123 179 L130 186 L123 193"' + d(300) + '/>';
+    }
+    h += '<g class="a-fade"' + d(200) + '>' + phone(140, 6, 250, 388) + '</g>';
+    h += T(162, 92, "New request", "b", "", d(300));
+    var rows = [["Workers", "10 packers"], ["Where", "Joseph's warehouse"], ["Days", "Monday to Friday"], ["Hours", "8am to 4pm"]];
+    rows.forEach(function(r, k){
+      var y = 104 + k * 56;
+      h += '<rect x="160" y="' + y + '" width="210" height="50" rx="8" style="fill:#E9F0F7"/>';
+      h += T(172, y + 20, r[0], "cap");
+      h += '<g class="a-fade"' + d(500 + k * 380) + '>' + T(172, y + 42, r[1], "b") + '</g>';
+    });
+    h += '<g class="a-pop"' + d(2100) + '><rect x="160" y="334" width="210" height="40" rx="8" style="fill:#000000"/>' + T(265, 360, "Send request", "w", "middle") + '</g>';
+    var label = "Joseph's phone with the JobStack app open. A new request reads: Workers, 10 packers. Where, Joseph's warehouse. Days, Monday to Friday. Hours, 8am to 4pm. Below is a Send request button.";
+    return m ? svgBox("136 2 258 396", h, label, "narrow") : svg(440, 400, h, label);
+  };
+
+  /* 3: Maria books, Joseph picks. Side by side; one under the other on a phone screen. */
+  DRAW.book = function(m){
+    var L = "", R = "";
+    L += T(110, 20, "Maria's phone", "b", "middle");
+    L += '<g class="a-fade"' + d(100) + '>' + phone(5, 32, 210, 356) + '</g>';
+    L += '<g class="a-fade"' + d(300) + '><rect x="19" y="100" width="182" height="134" rx="10" style="fill:#E9F0F7"/>' +
+      T(29, 128, "Packing shifts", "b") + T(29, 154, "Joseph's warehouse", "", "", SM) + T(29, 180, "Monday to Friday", "", "", SM) + T(29, 206, "8am to 4pm", "", "", SM) + '</g>';
+    L += '<rect x="34" y="256" width="152" height="42" rx="8" style="fill:#000000"/>' + T(110, 283, "Book", "w", "middle");
+    L += '<g class="a-pop"' + d(1000) + '><rect x="34" y="256" width="152" height="42" rx="8" style="fill:#B5F7C9;stroke:#07A657;stroke-width:2"/>' + T(110, 283, "Booked ✓", "b", "middle") + '</g>';
+    R += T(330, 20, "Joseph's phone", "b", "middle");
+    R += '<g class="a-fade"' + d(1300) + '>' + phone(225, 32, 210, 356) + T(247, 112, "Workers who booked", "b", "", ' style="font-size:16px"') + '</g>';
+    var picked = [true, true, false, true];
+    for(var k = 0; k < 4; k++){
+      var y = 128 + k * 54;
+      R += '<g class="a-up"' + d(1500 + k * 150) + '><rect x="241" y="' + y + '" width="178" height="46" rx="8" style="fill:#F2F2F2"/>' +
+        '<circle cx="264" cy="' + (y + 23) + '" r="13" style="fill:' + (k === 0 ? "#2E5F8C" : "#BCD1E6") + '"/>' +
+        (k === 0 ? T(286, y + 29, "Maria", "b", "", ' style="font-size:16px"') : '<rect x="286" y="' + (y + 18) + '" width="70" height="10" rx="5" style="fill:#E4E4E4"/>') +
+        (picked[k] ? '' : '<circle cx="398" cy="' + (y + 23) + '" r="12" style="fill:#FFFFFF;stroke:#666666;stroke-width:2"/>') + '</g>';
+      if(picked[k]) R += '<g class="a-pop"' + d(2200 + k * 200) + '>' + tick(398, y + 23, 12) + '</g>';
+    }
+    var label = "Two phones. On Maria's phone, a card reads Packing shifts, Joseph's warehouse, Monday to Friday, 8am to 4pm, and its Book button turns to Booked. On Joseph's phone, a list of workers who booked, with Maria first. Joseph ticks Maria and two other workers, and leaves one unticked.";
+    if(m) return svgBox("0 0 220 790", L + '<g transform="translate(-220 400)">' + R + '</g>', label, "narrow");
+    return svg(440, 392, L + R, label);
+  };
+
+  /* 4: hours logged, approved, paid */
+  DRAW.paid = function(){
+    var h = "";
+    var rows = [
+      { y:10, label:"Maria logs her hours", icon:function(cx, cy){ return '<circle cx="' + cx + '" cy="' + cy + '" r="24" style="fill:#E9F0F7;' + K + '"/><path class="ln" d="M' + cx + ' ' + (cy - 14) + ' V' + cy + ' L' + (cx + 11) + ' ' + (cy + 7) + '"/>'; } },
+      { y:130, label:"Joseph approves them", icon:function(cx, cy){ return tick(cx, cy, 24); } },
+      { y:250, label:"Maria gets paid", icon:function(cx, cy){ return '<g transform="translate(' + (cx - 30) + ' ' + (cy - 18) + ') scale(1.3)">' + note(0, 0) + '</g>'; } }
+    ];
+    rows.forEach(function(r, k){
+      h += '<g class="a-up"' + d(200 + k * 600) + '><rect x="10" y="' + r.y + '" width="330" height="84" rx="14" style="fill:#FFFFFF;stroke:#E4E4E4;stroke-width:1.5"/>' +
+        r.icon(60, r.y + 42) + T(108, r.y + 49, r.label, "b big") + '</g>';
+      if(k < 2) h += '<path class="ln a-fade" d="M60 ' + (r.y + 88) + ' V' + (r.y + 114) + ' M52 ' + (r.y + 106) + ' L60 ' + (r.y + 114) + ' L68 ' + (r.y + 106) + '"' + d(500 + k * 600) + ' style="stroke:#2E5F8C"/>';
+    });
+    return svg(350, 344, h, "Three steps, one under the other: Maria logs her hours, Joseph approves them, Maria gets paid.");
+  };
+
+  /* 5: money flow and the gap TrueBlue keeps. Bar lengths only, no numbers. */
+  DRAW.money = function(m){
+    /* W: drawing width. Phone screens get a narrower layout so labels stay readable. */
+    var W = m ? 370 : 550, xJ = m ? 42 : 70, xT = W / 2, xM = W - (m ? 42 : 70), g = m ? 6 : 14;
+    var h = "";
+    h += '<g class="a-fade"' + d(100) + '>' + person(xJ, 40, "#2E5F8C", "m", "Joseph") + '</g>';
+    h += '<g class="a-fade"' + d(100) + '><rect x="' + (xT - 45) + '" y="34" width="90" height="72" rx="8" style="fill:#2E5F8C;' + K + '"/>' +
+      '<path d="M' + (xT - 53) + ' 38 L' + xT + ' 12 L' + (xT + 53) + ' 38 Z" style="fill:#1B3A5C;' + K + ';stroke-linejoin:round"/>' +
+      '<rect x="' + (xT - 13) + '" y="72" width="26" height="34" style="fill:#FFFFFF;stroke:#000000;stroke-width:1.5"/></g>';
+    h += T(xT, 130, "TrueBlue", "b", "middle");
+    h += '<g class="a-fade"' + d(100) + '>' + person(xM, 40, "#07A657", "f", "Maria") + '</g>';
+    /* arrows with a bank note travelling along each */
+    var a1 = xJ + 32 + g, b1 = xT - 53 - g, a2 = xT + 53 + g, b2 = xM - 32 - g;
+    h += '<path class="ln" d="M' + a1 + ' 80 H' + b1 + ' M' + (b1 - 8) + ' 72 L' + b1 + ' 80 L' + (b1 - 8) + ' 88"/>' + T((a1 + b1) / 2, 112, "pays", "cap", "middle");
+    h += '<path class="ln" d="M' + a2 + ' 80 H' + b2 + ' M' + (b2 - 8) + ' 72 L' + b2 + ' 80 L' + (b2 - 8) + ' 88"/>' + T((a2 + b2) / 2, 112, "pays", "cap", "middle");
+    h += '<g class="a-slide"' + d(500) + '>' + note((a1 + b1) / 2 - 23, 52) + '</g>';
+    h += '<g class="a-slide"' + d(1100) + '>' + note((a2 + b2) / 2 - 23, 52) + '</g>';
+    /* the two amounts as bars */
+    var x0 = 10, full = W - 20, part = Math.round(full * 0.72), cut = x0 + part;
+    h += T(x0, 180, "What Joseph pays TrueBlue", "b");
+    h += '<rect class="a-gx" x="' + x0 + '" y="190" width="' + full + '" height="34" rx="4" style="fill:#2E5F8C"' + d(1600) + '/>';
+    h += T(x0, 262, "What TrueBlue pays Maria", "b");
+    h += '<rect class="a-gx" x="' + x0 + '" y="272" width="' + part + '" height="34" rx="4" style="fill:#6E9FCC"' + d(1900) + '/>';
+    h += '<g class="a-fade"' + d(2600) + '><path d="M' + cut + ' 228 V306" style="stroke:#000000;stroke-width:1.5;stroke-dasharray:4 4"/>' +
+      '<rect x="' + (cut + 1) + '" y="272" width="' + (x0 + full - cut - 1) + '" height="34" rx="4" style="fill:#B5F7C9;stroke:#07A657;stroke-width:2;stroke-dasharray:6 4"/>' +
+      '<path d="M' + (cut + 2) + ' 316 V326 H' + (x0 + full - 2) + ' V316" style="fill:none;stroke:#07A657;stroke-width:2.5"/>' +
+      T(x0 + full, 350, "What TrueBlue keeps", "b", "end") + '</g>';
+    return svg(W, 362, h, "Joseph pays TrueBlue, and TrueBlue pays Maria. Below, two bars: what Joseph pays TrueBlue is longer than what TrueBlue pays Maria. The extra length, marked with a bracket, is what TrueBlue keeps. The bars show no numbers.");
+  };
+
+  /* ================= the story, word for word ================= */
+  var S = [
+    { id:"week", h1:"Joseph's busy week", hl:"week", bg:"bg-ice", vbg:"bg-steel", draw:"week",
+      p:["Joseph runs a warehouse.",
+         "Next week is his busiest week of the year: hundreds of orders have to be packed and sent out.",
+         "His own team can't do it all, so he needs 10 extra packers, just for that week."] },
+    { id:"ask", h1:"Joseph asks TrueBlue", hl:"TrueBlue", bg:"bg-mint", vbg:"bg-ice", draw:"request",
+      p:["Joseph doesn't have time to find and hire 10 people himself.",
+         "So he asks TrueBlue.",
+         "He opens JobStack, TrueBlue's app, and types what he needs: 10 packers, at his warehouse, Monday to Friday, 8am to 4pm."] },
+    { id:"book", h1:"Maria books the shifts", hl:"shifts", bg:"bg-steel", vbg:"bg-gray", draw:"book",
+      p:["Across town, Maria is looking for work.",
+         "She opens JobStack on her phone, sees the packing shifts at Joseph's warehouse and books them.",
+         "Joseph looks over the workers who booked and picks the ones he wants."] },
+    { id:"paid", h1:"Maria works and gets paid", hl:"paid", bg:"bg-ice", vbg:"bg-mint", draw:"paid",
+      p:["Maria works her shifts and logs her hours in the app.",
+         "Joseph checks the hours and approves them, and Maria gets paid."] },
+    { id:"money", h1:"How TrueBlue makes money", hl:"money", bg:"bg-mint", vbg:"bg-ice", draw:"money", wide:true,
+      p:["**How does TrueBlue make money?**",
+         "It charges Joseph more than it pays Maria.",
+         "The difference is what TrueBlue keeps."] }
+  ];
+
+  (function validate(){
+    var problems = [], ids = {};
+    S.forEach(function(s, n){
+      if(!s.id) problems.push("slide " + (n + 1) + " has no id");
+      if(ids[s.id]) problems.push('duplicate slide id "' + s.id + '"');
+      ids[s.id] = 1;
+      if(!DRAW[s.draw]) problems.push('slide "' + s.id + '" has no drawing "' + s.draw + '"');
+      if(s.h1.indexOf(s.hl) < 0) problems.push('slide "' + s.id + '" highlight word not in title');
+    });
+    if(problems.length){
+      document.getElementById("board").innerHTML = '<div class="col"><p><b>This deck has authoring errors:</b></p><ul>' +
+        problems.map(function(p){ return "<li>" + esc(p) + "</li>"; }).join("") + "</ul></div>";
+      throw new Error("deck data invalid: " + problems.join("; "));
+    }
+  })();
+
+  var el = {
+    frame:document.getElementById("frame"), segs:document.getElementById("prog"),
+    h1:document.getElementById("h1"), board:document.getElementById("board"),
+    back:document.getElementById("back"), next:document.getElementById("next"),
+    live:document.getElementById("live")
+  };
+  var i = 0;
+
+  function timings(root){
+    Array.prototype.forEach.call(root.querySelectorAll("[data-d]"), function(n){
+      n.style.setProperty("--d", n.getAttribute("data-d") + "ms");
+    });
+  }
+
+  function render(){
+    var s = S[i];
+    var k0 = s.h1.indexOf(s.hl);
+    el.h1.innerHTML = esc(s.h1.slice(0, k0)) + '<span class="hl">' + esc(s.hl) + '</span>' + esc(s.h1.slice(k0 + s.hl.length));
+    el.frame.setAttribute("aria-label", s.h1);
+    el.board.className = "board" + (s.wide ? " wide" : "");
+    var left = '<div class="col"><div class="story ' + s.bg + '">' +
+      s.p.map(function(t, j){ return '<p class="a-up" data-d="' + (100 + j * 220) + '">' + rich(t) + '</p>'; }).join("") + '</div></div>';
+    var right = '<div class="col"><div class="vis ' + s.vbg + '">' + DRAW[s.draw](mq.matches) + '</div></div>';
+    el.board.innerHTML = left + right;
+    timings(el.board);
+    var h = "";
+    for(var k = 0; k < S.length; k++) h += "<i class='" + (k < i ? "on" : k === i ? "here" : "") + "'></i>";
+    el.segs.innerHTML = h;
+    el.back.disabled = (i === 0);
+    el.next.disabled = (i === S.length - 1);
+    el.live.textContent = "Slide " + (i + 1) + " of " + S.length + ". " + s.h1 + ".";
+    if(mq.matches) window.scrollTo(0, 0);
+  }
+
+  function go(dir){
+    var n = i + dir;
+    if(n < 0 || n >= S.length) return;
+    i = n; render(); el.frame.focus({preventScroll:true});
+  }
+  el.back.addEventListener("click", function(){ go(-1); });
+  el.next.addEventListener("click", function(){ go(1); });
+  document.addEventListener("keydown", function(e){
+    if(e.key === "ArrowRight"){ e.preventDefault(); go(1); }
+    else if(e.key === "ArrowLeft"){ e.preventDefault(); go(-1); }
+  });
+  var tx = null, ty = null;
+  document.addEventListener("touchstart", function(e){ tx = e.touches[0].clientX; ty = e.touches[0].clientY; }, {passive:true});
+  document.addEventListener("touchend", function(e){
+    if(tx === null) return;
+    var dx = e.changedTouches[0].clientX - tx, dy = e.changedTouches[0].clientY - ty;
+    if(Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy) * 1.5) go(dx < 0 ? 1 : -1);
+    tx = null; ty = null;
+  }, {passive:true});
+
+  /* scale the fixed canvas down to fit, never up; phones get the restack */
+  var stage = document.getElementById("stage");
+  function fit(){
+    if(mq.matches){ stage.style.transform = ""; return; }
+    stage.style.transform = "scale(" + Math.min(window.innerWidth / 960, window.innerHeight / 540, 1) + ")";
+  }
+  window.addEventListener("resize", fit);
+  if(mq.addEventListener) mq.addEventListener("change", function(){ render(); fit(); });
+
+  render();
+  fit();
+
+  /* QA hook */
+  window.__ex = {
+    goto:function(n){ if(!Number.isInteger(n) || n < 0 || n >= S.length) return false; i = n; render(); return true; },
+    slides:S.length,
+    reset:function(){ i = 0; render(); },
+    state:function(){ return { i:i }; }
+  };
+})();
+</script>
+</body>
+</html>
