@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Startup Valuation Guesstimation</title>
+<link rel="icon" href="data:,">
+<script>document.documentElement.className += " js";</script>
+<!--
+  Macquarie externship, MAM track, Project 2, Growth and Potential.
+  Replaces the Knowbly widget 650d7eef8a96225d298556b4 (three tabs).
+  Text from the live widget (read 2 Jan 2027). Fixed: VC ownership, benchmark table, multiples
+  and the Ridepanda sums. Old and new values: undo log mam-p2-m06.
+  Style, layout and navigation: copied from macquarie/maccap/p2-m04-valuation-measures.html.
+-->
+<style>
+  @font-face{font-family:"DM Serif Display";src:url("../../fonts/ehs-extern/DMSerifDisplay-Regular.woff2") format("woff2");font-weight:400;font-display:swap}
+  @font-face{font-family:Inter;src:url("../../fonts/ehs-extern/Inter-400.woff2") format("woff2");font-weight:400;font-display:swap}
+  @font-face{font-family:Inter;src:url("../../fonts/ehs-extern/Inter-600.woff2") format("woff2");font-weight:600;font-display:swap}
+  :root{
+    --surface:#FFFFFF;     /* surface (extern-white)            */
+    --ink:#000000;         /* ink, card-title (extern-black)    */
+    --card-text:#333333;   /* card-text (gray-800)              */
+    --highlight:#07A657;   /* highlight (green-600), 24px+ only */
+    --navy:#1B3A5C;        /* ehs-navy                          */
+    --steel-ink:#2E5F8C;   /* ehs-ink                           */
+    --steel-light:#6E9FCC; /* ehs-steel-light                   */
+    --sky:#A8CBEA;         /* ehs-sky                           */
+    --ehs-50:#E9F0F7;      /* ehs-50                            */
+    --ehs-200:#BCD1E6;     /* ehs-200: progress tracks          */
+    --mint:#B5F7C9;        /* green-200                         */
+    --serif:"DM Serif Display",Georgia,serif;
+    --text:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    --t-fast:160ms;
+    --ease-out:cubic-bezier(.2,.7,.3,1);
+    --ease-over:cubic-bezier(.2,.9,.25,1.06);
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  html{overflow:hidden}
+  body{background:var(--surface);color:var(--card-text);font-family:var(--text);
+    display:flex;align-items:center;justify-content:center;overflow:hidden;-webkit-font-smoothing:antialiased}
+  /* Fixed 960 x 540 stage, scaled down to fit the embed, never up (script below). */
+  #stage{width:960px;height:540px;position:relative;transform-origin:center center;flex:0 0 auto}
+  .frame{position:absolute;inset:0;padding:22px 40px 18px;display:flex;flex-direction:column}
+  .frame:focus{outline:none}
+
+  .top{flex:0 0 auto;display:flex;align-items:center;gap:16px;margin-bottom:16px}
+  h1{font-family:var(--serif);font-weight:400;font-size:36px;line-height:1.3;letter-spacing:-0.01em;color:var(--ink)}
+  h1 .hl{color:var(--highlight)}
+  .segs{margin-left:auto;display:flex;gap:7px;align-items:center}
+  .segs i{display:block;width:9px;height:9px;border-radius:50%;background:var(--ehs-200);transition:background var(--t-fast) var(--ease-out)}
+  .segs i.on{background:var(--steel-ink)}
+  .segs i.here{background:var(--ink);width:12px;height:12px}
+
+  .slides{flex:1 1 auto;min-height:0;list-style:none;position:relative}
+  .js .slide{display:none}
+  .js .slide.cur{display:flex}
+  .slide{height:100%;border-radius:18px;padding:24px 44px;display:flex;align-items:center;gap:32px;overflow:hidden}
+  .badge{flex:0 0 auto;align-self:flex-start;width:84px;height:84px;border-radius:50%;
+    display:flex;align-items:center;justify-content:center;margin-top:4px}
+  .badge svg{width:44px;height:44px}
+  .txt{flex:1 1 auto;min-width:0}
+  .slide h2{font-family:var(--text);font-weight:600;font-size:34px;line-height:1.2;letter-spacing:-0.005em;margin-bottom:16px}
+  .slide p,.slide li{font-size:24px;line-height:1.4}
+  .slide p + p,.slide ul + p{margin-top:16px}
+  .slide ul{margin-top:10px;padding-left:28px}
+  .slide li + li{margin-top:8px}
+
+  .slide h2{margin-bottom:2px}
+  .slide .asof{font-size:18px;line-height:1.3}
+  .slide .asof + p{margin-top:10px}
+  .slide .asof ~ ul{margin-top:4px;line-height:1.35}
+  .slide .asof ~ ul li{line-height:1.35}
+  .slide .asof ~ ul li + li{margin-top:4px}
+  .slide .asof ~ ul + p{margin-top:8px;line-height:1.35}
+
+  /* Entrance: the card rises in, then the badge and the text follow. */
+  .slide.cur{animation:rise 460ms var(--ease-out) both}
+  .slide.cur .badge{animation:pop 520ms var(--ease-over) 120ms both}
+  .slide.cur h2{animation:fade 420ms var(--ease-out) 160ms both}
+  .slide.cur p,.slide.cur ul{animation:fade 420ms var(--ease-out) 240ms both}
+  @keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+  @keyframes pop{from{opacity:0;transform:scale(.7)}to{opacity:1;transform:none}}
+  @keyframes fade{from{opacity:0;transform:translateX(10px)}to{opacity:1;transform:none}}
+
+  /* Each slide keeps its card's palette colour. Text pairs hold 4.5:1 or more. */
+  .c1{background:var(--navy);color:#FFFFFF}            /* white on ehs-navy 11.6:1       */
+  .c2{background:var(--mint);color:var(--card-text)}   /* gray-800 on green-200 10.3:1   */
+  .c3{background:var(--sky);color:var(--card-text)}    /* gray-800 on ehs-sky 7.5:1      */
+  .c2 h2,.c3 h2{color:var(--ink)}
+  .c1 h2,.c4 h2{color:#FFFFFF}
+  .c4{background:var(--steel-ink);color:#FFFFFF}
+  .c5{background:var(--ehs-50);color:var(--card-text)}
+  .c6{background:var(--steel-light);color:var(--ink)}
+  .c5 h2,.c6 h2{color:var(--ink)}
+  .c4 .badge{background:var(--mint);color:var(--navy)}
+  .c5 .badge{background:var(--navy);color:#FFFFFF}
+  .c6 .badge{background:#FFFFFF;color:var(--navy)}
+  /* Decorative icon badges (aria-hidden). */
+  .c1 .badge{background:var(--mint);color:var(--navy)}
+  .c2 .badge{background:#FFFFFF;color:var(--navy)}
+  .c3 .badge{background:#FFFFFF;color:var(--navy)}
+
+  .bar{flex:0 0 auto;display:flex;align-items:center;justify-content:flex-end;gap:10px;padding-top:14px}
+  button.nav{font-family:inherit;font-size:15px;font-weight:600;padding:10px 22px;border-radius:8px;
+    cursor:pointer;flex:0 0 auto;border:2px solid var(--ink);background:var(--ink);color:#FFFFFF;
+    transition:opacity var(--t-fast) var(--ease-out)}
+  button.nav.ghost{background:transparent;color:var(--ink)}
+  button.nav:disabled{opacity:.34;cursor:not-allowed}
+  button.nav:focus-visible{outline:2px solid var(--steel-ink);outline-offset:3px}
+  .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+  /* Under 600px: the reference's phone layout, full width, one slide at a time. */
+  @media (max-width:599px){
+    html{overflow-x:hidden;overflow-y:auto}
+    body{display:block;align-items:initial;justify-content:initial;overflow-x:hidden;overflow-y:visible;height:auto}
+    #stage{width:100%!important;max-width:100%!important;min-width:0!important;height:auto!important;transform:none!important}
+    .frame{position:relative;inset:auto;padding:20px 16px 30px;min-height:100vh}
+    .top{flex-wrap:wrap;gap:10px;margin-bottom:16px}
+    h1{font-size:30px}
+    .segs{margin-left:0;flex:1 1 100%}
+    .slides{flex:0 0 auto}
+    .slide{height:auto;flex-direction:column;align-items:flex-start;padding:24px 20px;gap:16px;overflow:visible}
+    .badge{width:60px;height:60px;margin-top:0}
+    .badge svg{width:32px;height:32px}
+    .slide h2{font-size:23px;margin-bottom:2px}
+    .slide p,.slide li{font-size:18px;line-height:1.5}
+    .slide .asof{font-size:16px}
+    .slide ul{padding-left:22px}
+    .bar{justify-content:flex-start;margin-top:18px;padding-top:0}
+    button.nav{font-size:16px;padding:13px 20px}
+  }
+  @media (prefers-reduced-motion:reduce){
+    *{animation:none!important;transition:none!important}
+  }
+
+  /* MAM additions: denser slides, tables, links. */
+  .slide h2{margin-bottom:12px}
+  .slide ol{margin-top:10px;padding-left:30px}
+  .slide p + ul,.slide p + ol{margin-top:10px}
+  .slide a{color:inherit;text-decoration:underline;text-underline-offset:3px;font-weight:600}
+  .slide a:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+  .dense p,.dense li{font-size:21px;line-height:1.4}
+  .tight p,.tight li{font-size:19px;line-height:1.4}
+  .tab{padding:6px 20px}
+  .tab h2{font-size:24px;margin-bottom:6px}
+  .tab .txt{width:100%}
+  table{width:100%;border-collapse:collapse;background:#FFFFFF;color:var(--card-text);border-radius:10px;overflow:hidden}
+  .slide.cur table{animation:fade 420ms var(--ease-out) 240ms both}
+  th,td{font-size:15px;line-height:1.22;text-align:left;padding:3px 10px;border-bottom:1px solid var(--ehs-200);vertical-align:top}
+  .three thead th:nth-child(4){width:38%}
+  .tab{align-items:center}
+  .tab .txt{padding:0}
+  thead th{background:var(--navy);color:#FFFFFF;font-weight:600}
+  tbody th{font-weight:600;color:var(--ink)}
+  tbody tr:last-child th,tbody tr:last-child td{border-bottom:0}
+  .tab .note{font-size:14px;line-height:1.3;margin-top:6px}
+  .eq{background:#FFFFFF;color:var(--ink);border-radius:10px;padding:10px 16px}
+  @media (max-width:599px){
+    .slide h2,.tab h2{font-size:23px}
+    .dense p,.dense li,.tight p,.tight li{font-size:18px}
+    .slide ol{padding-left:24px}
+    .tab{padding:18px 12px}
+    th,td{font-size:12px;padding:6px 4px}
+    .three thead th:nth-child(4){width:auto}
+    .tab .note{font-size:15px}
+  }
+</style>
+<noscript>
+  <style>
+    html,body{height:auto;overflow:visible!important}
+    body{display:block}
+    #stage{width:auto;max-width:960px;height:auto;margin:0 auto;transform:none!important}
+    .frame{position:relative;inset:auto;padding:24px 16px 32px}
+    .slides{display:flex;flex-direction:column;gap:14px}
+    .slide{height:auto}
+    .segs,.bar{display:none}
+  </style>
+</noscript>
+</head>
+<body>
+<div id="stage" role="main">
+  <div class="frame" id="frame" tabindex="-1" role="region" aria-roledescription="carousel" aria-labelledby="h1">
+    <div class="top">
+      <h1 id="h1"><span class="hl">Startup Valuation</span> Guesstimation</h1>
+      <span class="segs" id="segs" aria-hidden="true"></span>
+    </div>
+    <div class="slides" id="slides">
+      <div class="slide c1 dense" role="group" aria-roledescription="slide" aria-labelledby="s1">
+        <span class="badge" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></span>
+        <div class="txt">
+          <h2 id="s1">Typical Metrics</h2>
+          <p>Consider the following averages and typical values from the Founder Institute. This refers to typical metrics that startups need to achieve to be able to secure funding at each respective round.</p><p>The Founder Institute does not cover Series B and later. For those rounds, the round size, valuation and ownership figures come from Carta (a company that keeps ownership records for startups).</p>
+        </div>
+      </div>
+      <div class="slide c1 dense" role="group" aria-roledescription="slide" aria-labelledby="s2">
+        <span class="badge" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></span>
+        <div class="txt">
+          <h2 id="s2">Typical Metrics</h2>
+          <p>Typical ownership taken by VCs expressed in terms of % of EV (What percentage of the total value do VCs take as a share of ownership at each round). Values are approximate.</p><ul><li><strong>Seed:</strong> Between 17.5% and 25%</li><li><strong>Series A:</strong> Between 15% and 25%</li><li><strong>Series B:</strong> About 16%</li><li><strong>Series C:</strong> About 13%</li></ul>
+        </div>
+      </div>
+      <div class="slide c5 tab three" role="group" aria-roledescription="slide" aria-labelledby="s3">
+        
+        <div class="txt">
+          <h2 id="s3">Pre-Seed to Series A</h2>
+          <table><caption class="sr">Typical metrics from Pre-Seed to Series A</caption><thead><tr><th scope="col">Stage</th><th scope="col">Pre-Seed</th><th scope="col">Seed</th><th scope="col">Series A</th></tr></thead><tbody><tr><th scope="row">Traction</th><td>Customer Validation + Early Traction</td><td>Product-Market Fit</td><td>Expansion</td></tr><tr><th scope="row">Growth Rate</th><td>10% to 20% MoM</td><td>15% to 30% MoM</td><td>25%+ MoM</td></tr><tr><th scope="row">Monthly Revenue</th><td>$1 to $25k</td><td>$25k to $200k</td><td>$200k+</td></tr><tr><th scope="row">Team Size</th><td>2+</td><td>4+</td><td>8+</td></tr><tr><th scope="row">Product</th><td>Early "Production-Level"</td><td>Robust</td><td>Commercial</td></tr><tr><th scope="row">Investors</th><td>Accelerators, Angels, Pre-Seed VC Funds</td><td>Seed VC Funds, Angels, Family Offices</td><td>Series A/ Growth VC Funds, Corporate VCs, Family Offices, Existing Investors</td></tr><tr><th scope="row">Round Size</th><td>$100k to $4m</td><td>$2m to $10m</td><td>$5m to $50m</td></tr><tr><th scope="row">Company Valuation</th><td>$3m to $12.5m</td><td>$10m to $40m</td><td>$30m to $100m+</td></tr></tbody></table><p class="note">MoM means month over month. Source: <a href="https://fi.co/benchmarks" target="_blank" rel="noopener">Founder Institute</a> (as of 29 December 2025).</p>
+        </div>
+      </div>
+      <div class="slide c5 tab" role="group" aria-roledescription="slide" aria-labelledby="s4">
+        
+        <div class="txt">
+          <h2 id="s4">Series B and Series C+</h2>
+          <table><caption class="sr">Typical metrics for Series B and Series C and later</caption><thead><tr><th scope="col">Stage</th><th scope="col">Series B</th><th scope="col">Series C+</th></tr></thead><tbody><tr><th scope="row">Traction</th><td>Scaling</td><td>Market Leadership</td></tr><tr><th scope="row">Growth Rate</th><td>15% to 20% MoM</td><td>10% to 15% MoM</td></tr><tr><th scope="row">Monthly Revenue</th><td>$500k+</td><td>$1m+</td></tr><tr><th scope="row">Team Size</th><td>50+</td><td>100+</td></tr><tr><th scope="row">Product</th><td>Established</td><td>Dominant</td></tr><tr><th scope="row">Investors</th><td>Series B/ Growth VC Funds, Existing Investors</td><td>Series C/ Growth VC Funds, Existing Investors, Private Equity</td></tr><tr><th scope="row">Round Size</th><td>About $24m (the middle value)</td><td>About $40m (the middle value, Series C)</td></tr><tr><th scope="row">Company Valuation</th><td>About $136m (the middle value)</td><td>About $290m (the middle value, Series C)</td></tr></tbody></table><p class="note">Round size and valuation: Carta, US startups, <a href="https://carta.com/data/explore/round-benchmarking/series-b/" target="_blank" rel="noopener">Series B</a> and <a href="https://carta.com/data/explore/round-benchmarking/series-c/" target="_blank" rel="noopener">Series C</a> (January 2023 to September 2026). The other rows are older estimates, so use them only as a rough guide.</p>
+        </div>
+      </div>
+      <div class="slide c3 dense" role="group" aria-roledescription="slide" aria-labelledby="s5">
+        <span class="badge" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg></span>
+        <div class="txt">
+          <h2 id="s5">Finding Typical Deal Multiples</h2>
+          <p>Search Perplexity.ai for typical multiples for companies in your sector.</p><p>Typical valuation multiples for startups in the renewable energy and climate tech space can vary depending on the specific industry and market conditions.</p><p>The next slides show some valuation multiples for renewable energy and climate tech companies, checked at the source.</p>
+        </div>
+      </div>
+      <div class="slide c3 dense" role="group" aria-roledescription="slide" aria-labelledby="s6">
+        <span class="badge" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg></span>
+        <div class="txt">
+          <h2 id="s6">Finding Typical Deal Multiples</h2>
+          <ul><li>Revenue multiples (company value divided by yearly revenue) for Green Energy companies had a median (middle value) of 5.4x in Q1 2026. The highest was 13.9x.</li><li>EBITDA multiples (company value divided by yearly profit before interest, tax, depreciation and amortization) had a median of 16.3x in Q1 2026.</li></ul><p>Source: <a href="https://finerva.com/report/green-energy-renewables-2026-valuation-multiples/" target="_blank" rel="noopener">Finerva</a> (as of April 2026)</p>
+        </div>
+      </div>
+      <div class="slide c3 dense" role="group" aria-roledescription="slide" aria-labelledby="s7">
+        <span class="badge" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg></span>
+        <div class="txt">
+          <h2 id="s7">Finding Typical Deal Multiples</h2>
+          <ul><li>McKinsey shows higher company valuation multiples for climate tech companies.</li><li>For private equity deals, median valuation-to-revenue multiples increased from about three in 2019 to about nine in 2022.</li><li>For venture capital deals, they increased from about 10 to about 22.</li></ul><p>Source: <a href="https://www.mckinsey.com/capabilities/sustainability/our-insights/climate-investing-continuing-breakout-growth-through-uncertain-times" target="_blank" rel="noopener">McKinsey</a> (as of March 2023)</p>
+        </div>
+      </div>
+      <div class="slide c2 " role="group" aria-roledescription="slide" aria-labelledby="s8">
+        <span class="badge" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 12h.01M12 12h.01M16 12h.01M8 16h.01M12 16h.01M16 16h.01"/></svg></span>
+        <div class="txt">
+          <h2 id="s8">Fill in the missing parts</h2>
+          <p><strong>List the knowns and unknowns and try to estimate values based on some simple algebra.</strong></p><p><strong>Example:</strong> Ridepanda raised a $3.8 million seed round from a VC. Ridepanda is an online e-ride shop that offers electric vehicles with maintenance support and theft protection.</p>
+        </div>
+      </div>
+      <div class="slide c2 dense" role="group" aria-roledescription="slide" aria-labelledby="s9">
+        <span class="badge" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 12h.01M12 12h.01M16 12h.01M8 16h.01M12 16h.01M16 16h.01"/></svg></span>
+        <div class="txt">
+          <h2 id="s9">Fill in the missing parts</h2>
+          <ul><li><strong>Pre-money Valuation:</strong> Pre-money valuation is the valuation of a company before external financing and investments are added to its balance sheet. It does not include the value of the recent capital injection.</li><li><strong>Post-money Valuation:</strong> Post-money valuation is the valuation of a company after external financing and investments are included. It's the pre-money valuation plus the amount of new equity.</li></ul>
+        </div>
+      </div>
+      <div class="slide c2 dense" role="group" aria-roledescription="slide" aria-labelledby="s10">
+        <span class="badge" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 12h.01M12 12h.01M16 12h.01M8 16h.01M12 16h.01M16 16h.01"/></svg></span>
+        <div class="txt">
+          <h2 id="s10">Fill in the missing parts</h2>
+          <p>Now, let's work on the Ridepanda example.</p><ul><li><strong>Knowns:</strong> Seed investment amount: $3.8 million. Typical VC ownership for Seed: Between 17.5% and 25%.</li><li><strong>Unknowns:</strong> Exact percentage of ownership the VC received for the $3.8 million investment.</li><li><strong>Assumptions:</strong> We'll use the range of typical VC ownership percentages for the Seed Round to estimate the pre-money and post-money valuation.</li></ul>
+        </div>
+      </div>
+      <div class="slide c6 dense" role="group" aria-roledescription="slide" aria-labelledby="s11">
+        <span class="badge" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 12h.01M12 12h.01M16 12h.01M8 16h.01M12 16h.01M16 16h.01"/></svg></span>
+        <div class="txt">
+          <h2 id="s11">1. Estimating Enterprise Value (EV) of Ridepanda</h2>
+          <p><strong>a) Using the lower bound of VC ownership (17.5%):</strong></p><p>Pre-money valuation = (Investment Amount / Ownership Percentage) - Investment Amount</p><p>Pre-money valuation = (3.8 million / 0.175) - 3.8 million = <strong>17.9 million</strong></p><p>Post-money valuation = Pre-money valuation + Investment Amount = 17.9 million + 3.8 million = <strong>21.7 million</strong></p>
+        </div>
+      </div>
+      <div class="slide c6 dense" role="group" aria-roledescription="slide" aria-labelledby="s12">
+        <span class="badge" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 12h.01M12 12h.01M16 12h.01M8 16h.01M12 16h.01M16 16h.01"/></svg></span>
+        <div class="txt">
+          <h2 id="s12">1. Estimating Enterprise Value (EV) of Ridepanda</h2>
+          <p><strong>b) Using the upper bound of VC ownership (25%):</strong></p><p>Pre-money valuation = (Investment Amount / Ownership Percentage) - Investment Amount</p><p>Pre-money valuation = (3.8 million / 0.25) - 3.8 million = <strong>11.4 million</strong></p><p>Post-money valuation = Pre-money valuation + Investment Amount = 11.4 million + 3.8 million = <strong>15.2 million</strong></p>
+        </div>
+      </div>
+      <div class="slide c4 dense" role="group" aria-roledescription="slide" aria-labelledby="s13">
+        <span class="badge" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 12h.01M12 12h.01M16 12h.01M8 16h.01M12 16h.01M16 16h.01"/></svg></span>
+        <div class="txt">
+          <h2 id="s13">2. Estimating Revenue</h2>
+          <p><strong>Assumptions:</strong> We'll use the green energy company revenue multiple range of 5.4x (the median) to 13.9x (the highest).</p><p>Revenue = EV / Revenue Multiple</p><ul><li><strong>Lowest revenue:</strong> lower EV (15.2 million) and higher Revenue Multiple (13.9x). Revenue = 15.2 million / 13.9 = <strong>1.1 million</strong></li><li><strong>Highest revenue:</strong> higher EV (21.7 million) and lower Revenue Multiple (5.4x). Revenue = 21.7 million / 5.4 = <strong>4.0 million</strong></li></ul>
+        </div>
+      </div>
+      <div class="slide c1 " role="group" aria-roledescription="slide" aria-labelledby="s14">
+        <span class="badge" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 12h.01M12 12h.01M16 12h.01M8 16h.01M12 16h.01M16 16h.01"/></svg></span>
+        <div class="txt">
+          <h2 id="s14">Summary</h2>
+          <ul><li><strong>Enterprise Value:</strong> $15.2 million to $21.7 million</li><li><strong>Revenue:</strong> $1.1 million to $4.0 million</li><li><strong>EV/Revenue Multiple:</strong> 5.4x to 13.9x</li></ul><p>This summary provides an estimated range of values for Ridepanda's valuation and revenue, based on the given investment and industry data.</p>
+        </div>
+      </div>
+    </div>
+    <div class="bar">
+      <button class="nav ghost" id="back" type="button" aria-label="Back to the previous slide">Back</button>
+      <button class="nav" id="next" type="button" aria-label="Next slide">Next</button>
+    </div>
+    <div class="sr" id="live" role="status" aria-live="polite"></div>
+  </div>
+</div>
+<script>
+(function(){
+  "use strict";
+  var slides = Array.prototype.slice.call(document.querySelectorAll(".slide"));
+  var el = {
+    frame:document.getElementById("frame"), segs:document.getElementById("segs"),
+    back:document.getElementById("back"), next:document.getElementById("next"),
+    live:document.getElementById("live")
+  };
+  var i = 0;
+
+  function render(announce){
+    slides.forEach(function(s, k){
+      var cur = (k === i);
+      s.classList.toggle("cur", cur);
+      s.setAttribute("aria-hidden", cur ? "false" : "true");
+    });
+    var h = "";
+    for(var k=0;k<slides.length;k++) h += "<i class='" + (k<i?"on":k===i?"here":"") + "'></i>";
+    el.segs.innerHTML = h;
+    el.back.disabled = (i === 0);
+    el.next.disabled = (i === slides.length-1);
+    /* Tell screen readers what is now showing: the slide text, no added words. */
+    if(announce) el.live.textContent = slides[i].querySelector(".txt").textContent.replace(/\s+/g, " ").trim();
+  }
+
+  function go(d){
+    var n = i + d;
+    if(n < 0 || n >= slides.length) return;
+    i = n; render(true);
+    /* Keep focus on the button pressed; if it just became disabled, move to the other one. */
+    var a = document.activeElement;
+    if(a === el.next && el.next.disabled) el.back.focus();
+    else if(a === el.back && el.back.disabled) el.next.focus();
+    else if(a !== el.next && a !== el.back) el.frame.focus();
+  }
+  el.back.addEventListener("click", function(){ go(-1); });
+  el.next.addEventListener("click", function(){ go(1); });
+
+  document.addEventListener("keydown", function(e){
+    var t = e.target && e.target.tagName;
+    if(t === "INPUT" || t === "TEXTAREA" || t === "SELECT") return;
+    if(e.key === "ArrowRight"){ e.preventDefault(); go(1); }
+    else if(e.key === "ArrowLeft"){ e.preventDefault(); go(-1); }
+  });
+  var tx = null, ty = null;
+  document.addEventListener("touchstart", function(e){
+    tx = e.touches[0].clientX; ty = e.touches[0].clientY;
+  }, {passive:true});
+  document.addEventListener("touchend", function(e){
+    if(tx === null) return;
+    var dx = e.changedTouches[0].clientX - tx;
+    var dy = e.changedTouches[0].clientY - ty;
+    if(Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy) * 1.5) go(dx < 0 ? 1 : -1);
+    tx = null; ty = null;
+  }, {passive:true});
+
+  /* Scale the fixed 960 x 540 stage down to fit the window, never up. */
+  var stage = document.getElementById("stage");
+  function fit(){
+    if(window.matchMedia("(max-width:599px)").matches){ stage.style.transform = ""; return; }
+    var sc = Math.min(window.innerWidth / 960, window.innerHeight / 540, 1);
+    stage.style.transform = "scale(" + sc + ")";
+  }
+  window.addEventListener("resize", fit);
+
+  render(false);
+  fit();
+
+  /* QA hook */
+  window.__ex = {
+    goto:function(n){ if(!Number.isInteger(n) || n < 0 || n >= slides.length) return false; i = n; render(false); return true; },
+    slides:slides.length,
+    state:function(){ return { i:i }; }
+  };
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Returns and Exit Strategies</title>
+<link rel="icon" href="data:,">
+<script>document.documentElement.className += " js";</script>
+<!--
+  Macquarie externship, MAM track, Project 2, Risks, Rewards, and Impact.
+  Replaces the Knowbly widget 650f21307b657ec2861ce5f7 (four panels).
+  Text from the live widget (read 2 Jan 2027). Errors fixed: listed in undo log mam-p2-m07.
+  Style, layout and navigation: copied from macquarie/maccap/p2-m04-valuation-measures.html.
+-->
+<style>
+  @font-face{font-family:"DM Serif Display";src:url("../../fonts/ehs-extern/DMSerifDisplay-Regular.woff2") format("woff2");font-weight:400;font-display:swap}
+  @font-face{font-family:Inter;src:url("../../fonts/ehs-extern/Inter-400.woff2") format("woff2");font-weight:400;font-display:swap}
+  @font-face{font-family:Inter;src:url("../../fonts/ehs-extern/Inter-600.woff2") format("woff2");font-weight:600;font-display:swap}
+  :root{
+    --surface:#FFFFFF;     /* surface (extern-white)            */
+    --ink:#000000;         /* ink, card-title (extern-black)    */
+    --card-text:#333333;   /* card-text (gray-800)              */
+    --highlight:#07A657;   /* highlight (green-600), 24px+ only */
+    --navy:#1B3A5C;        /* ehs-navy                          */
+    --steel-ink:#2E5F8C;   /* ehs-ink                           */
+    --steel-light:#6E9FCC; /* ehs-steel-light                   */
+    --sky:#A8CBEA;         /* ehs-sky                           */
+    --ehs-50:#E9F0F7;      /* ehs-50                            */
+    --ehs-200:#BCD1E6;     /* ehs-200: progress tracks          */
+    --mint:#B5F7C9;        /* green-200                         */
+    --serif:"DM Serif Display",Georgia,serif;
+    --text:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    --t-fast:160ms;
+    --ease-out:cubic-bezier(.2,.7,.3,1);
+    --ease-over:cubic-bezier(.2,.9,.25,1.06);
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  html{overflow:hidden}
+  body{background:var(--surface);color:var(--card-text);font-family:var(--text);
+    display:flex;align-items:center;justify-content:center;overflow:hidden;-webkit-font-smoothing:antialiased}
+  /* Fixed 960 x 540 stage, scaled down to fit the embed, never up (script below). */
+  #stage{width:960px;height:540px;position:relative;transform-origin:center center;flex:0 0 auto}
+  .frame{position:absolute;inset:0;padding:22px 40px 18px;display:flex;flex-direction:column}
+  .frame:focus{outline:none}
+
+  .top{flex:0 0 auto;display:flex;align-items:center;gap:16px;margin-bottom:16px}
+  h1{font-family:var(--serif);font-weight:400;font-size:36px;line-height:1.3;letter-spacing:-0.01em;color:var(--ink)}
+  h1 .hl{color:var(--highlight)}
+  .segs{margin-left:auto;display:flex;gap:7px;align-items:center}
+  .segs i{display:block;width:9px;height:9px;border-radius:50%;background:var(--ehs-200);transition:background var(--t-fast) var(--ease-out)}
+  .segs i.on{background:var(--steel-ink)}
+  .segs i.here{background:var(--ink);width:12px;height:12px}
+
+  .slides{flex:1 1 auto;min-height:0;list-style:none;position:relative}
+  .js .slide{display:none}
+  .js .slide.cur{display:flex}
+  .slide{height:100%;border-radius:18px;padding:24px 44px;display:flex;align-items:center;gap:32px;overflow:hidden}
+  .badge{flex:0 0 auto;align-self:flex-start;width:84px;height:84px;border-radius:50%;
+    display:flex;align-items:center;justify-content:center;margin-top:4px}
+  .badge svg{width:44px;height:44px}
+  .txt{flex:1 1 auto;min-width:0}
+  .slide h2{font-family:var(--text);font-weight:600;font-size:34px;line-height:1.2;letter-spacing:-0.005em;margin-bottom:16px}
+  .slide p,.slide li{font-size:24px;line-height:1.4}
+  .slide p + p,.slide ul + p{margin-top:16px}
+  .slide ul{margin-top:10px;padding-left:28px}
+  .slide li + li{margin-top:8px}
+
+  .slide h2{margin-bottom:2px}
+  .slide .asof{font-size:18px;line-height:1.3}
+  .slide .asof + p{margin-top:10px}
+  .slide .asof ~ ul{margin-top:4px;line-height:1.35}
+  .slide .asof ~ ul li{line-height:1.35}
+  .slide .asof ~ ul li + li{margin-top:4px}
+  .slide .asof ~ ul + p{margin-top:8px;line-height:1.35}
+
+  /* Entrance: the card rises in, then the badge and the text follow. */
+  .slide.cur{animation:rise 460ms var(--ease-out) both}
+  .slide.cur .badge{animation:pop 520ms var(--ease-over) 120ms both}
+  .slide.cur h2{animation:fade 420ms var(--ease-out) 160ms both}
+  .slide.cur p,.slide.cur ul{animation:fade 420ms var(--ease-out) 240ms both}
+  @keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+  @keyframes pop{from{opacity:0;transform:scale(.7)}to{opacity:1;transform:none}}
+  @keyframes fade{from{opacity:0;transform:translateX(10px)}to{opacity:1;transform:none}}
+
+  /* Each slide keeps its card's palette colour. Text pairs hold 4.5:1 or more. */
+  .c1{background:var(--navy);color:#FFFFFF}            /* white on ehs-navy 11.6:1       */
+  .c2{background:var(--mint);color:var(--card-text)}   /* gray-800 on green-200 10.3:1   */
+  .c3{background:var(--sky);color:var(--card-text)}    /* gray-800 on ehs-sky 7.5:1      */
+  .c2 h2,.c3 h2{color:var(--ink)}
+  .c1 h2,.c4 h2{color:#FFFFFF}
+  .c4{background:var(--steel-ink);color:#FFFFFF}
+  .c5{background:var(--ehs-50);color:var(--card-text)}
+  .c6{background:var(--steel-light);color:var(--ink)}
+  .c5 h2,.c6 h2{color:var(--ink)}
+  .c4 .badge{background:var(--mint);color:var(--navy)}
+  .c5 .badge{background:var(--navy);color:#FFFFFF}
+  .c6 .badge{background:#FFFFFF;color:var(--navy)}
+  /* Decorative icon badges (aria-hidden). */
+  .c1 .badge{background:var(--mint);color:var(--navy)}
+  .c2 .badge{background:#FFFFFF;color:var(--navy)}
+  .c3 .badge{background:#FFFFFF;color:var(--navy)}
+
+  .bar{flex:0 0 auto;display:flex;align-items:center;justify-content:flex-end;gap:10px;padding-top:14px}
+  button.nav{font-family:inherit;font-size:15px;font-weight:600;padding:10px 22px;border-radius:8px;
+    cursor:pointer;flex:0 0 auto;border:2px solid var(--ink);background:var(--ink);color:#FFFFFF;
+    transition:opacity var(--t-fast) var(--ease-out)}
+  button.nav.ghost{background:transparent;color:var(--ink)}
+  button.nav:disabled{opacity:.34;cursor:not-allowed}
+  button.nav:focus-visible{outline:2px solid var(--steel-ink);outline-offset:3px}
+  .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+  /* Under 600px: the reference's phone layout, full width, one slide at a time. */
+  @media (max-width:599px){
+    html{overflow-x:hidden;overflow-y:auto}
+    body{display:block;align-items:initial;justify-content:initial;overflow-x:hidden;overflow-y:visible;height:auto}
+    #stage{width:100%!important;max-width:100%!important;min-width:0!important;height:auto!important;transform:none!important}
+    .frame{position:relative;inset:auto;padding:20px 16px 30px;min-height:100vh}
+    .top{flex-wrap:wrap;gap:10px;margin-bottom:16px}
+    h1{font-size:30px}
+    .segs{margin-left:0;flex:1 1 100%}
+    .slides{flex:0 0 auto}
+    .slide{height:auto;flex-direction:column;align-items:flex-start;padding:24px 20px;gap:16px;overflow:visible}
+    .badge{width:60px;height:60px;margin-top:0}
+    .badge svg{width:32px;height:32px}
+    .slide h2{font-size:23px;margin-bottom:2px}
+    .slide p,.slide li{font-size:18px;line-height:1.5}
+    .slide .asof{font-size:16px}
+    .slide ul{padding-left:22px}
+    .bar{justify-content:flex-start;margin-top:18px;padding-top:0}
+    button.nav{font-size:16px;padding:13px 20px}
+  }
+  @media (prefers-reduced-motion:reduce){
+    *{animation:none!important;transition:none!important}
+  }
+
+  /* MAM additions: denser slides, tables, links. */
+  .slide h2{margin-bottom:12px}
+  .slide ol{margin-top:10px;padding-left:30px}
+  .slide p + ul,.slide p + ol{margin-top:10px}
+  .slide a{color:inherit;text-decoration:underline;text-underline-offset:3px;font-weight:600}
+  .slide a:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+  .dense p,.dense li{font-size:21px;line-height:1.4}
+  .tight p,.tight li{font-size:19px;line-height:1.4}
+  .tab{padding:6px 20px}
+  .tab h2{font-size:24px;margin-bottom:6px}
+  .tab .txt{width:100%}
+  table{width:100%;border-collapse:collapse;background:#FFFFFF;color:var(--card-text);border-radius:10px;overflow:hidden}
+  .slide.cur table{animation:fade 420ms var(--ease-out) 240ms both}
+  th,td{font-size:15px;line-height:1.22;text-align:left;padding:3px 10px;border-bottom:1px solid var(--ehs-200);vertical-align:top}
+  .three thead th:nth-child(4){width:38%}
+  .tab{align-items:center}
+  .tab .txt{padding:0}
+  thead th{background:var(--navy);color:#FFFFFF;font-weight:600}
+  tbody th{font-weight:600;color:var(--ink)}
+  tbody tr:last-child th,tbody tr:last-child td{border-bottom:0}
+  .tab .note{font-size:14px;line-height:1.3;margin-top:6px}
+  .eq{background:#FFFFFF;color:var(--ink);border-radius:10px;padding:10px 16px}
+  @media (max-width:599px){
+    .slide h2,.tab h2{font-size:23px}
+    .dense p,.dense li,.tight p,.tight li{font-size:18px}
+    .slide ol{padding-left:24px}
+    .tab{padding:18px 12px}
+    th,td{font-size:12px;padding:6px 4px}
+    .three thead th:nth-child(4){width:auto}
+    .tab .note{font-size:15px}
+  }
+</style>
+<noscript>
+  <style>
+    html,body{height:auto;overflow:visible!important}
+    body{display:block}
+    #stage{width:auto;max-width:960px;height:auto;margin:0 auto;transform:none!important}
+    .frame{position:relative;inset:auto;padding:24px 16px 32px}
+    .slides{display:flex;flex-direction:column;gap:14px}
+    .slide{height:auto}
+    .segs,.bar{display:none}
+  </style>
+</noscript>
+</head>
+<body>
+<div id="stage" role="main">
+  <div class="frame" id="frame" tabindex="-1" role="region" aria-roledescription="carousel" aria-labelledby="h1">
+    <div class="top">
+      <h1 id="h1"><span class="hl">Returns</span> and Exit Strategies</h1>
+      <span class="segs" id="segs" aria-hidden="true"></span>
+    </div>
+    <div class="slides" id="slides">
+      <div class="slide c1 " role="group" aria-roledescription="slide" aria-labelledby="s1">
+        <span class="badge" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg></span>
+        <div class="txt">
+          <h2 id="s1">Hold Period and Return on Investment</h2>
+          <p>The hold period in asset management refers to the duration an investment is held before being sold. This period can significantly impact the return on investment (ROI) and is crucial for asset management companies in strategizing their investments to maximize returns.</p>
+        </div>
+      </div>
+      <div class="slide c1 dense" role="group" aria-roledescription="slide" aria-labelledby="s2">
+        <span class="badge" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg></span>
+        <div class="txt">
+          <h2 id="s2">Hold Period and Return on Investment</h2>
+          <p>Asset management companies make money by charging fees based on the assets under management and sometimes a performance fee based on the ROI.</p><p>A well-managed hold period, aligned with market conditions and asset performance, can increase the ROI and, consequently, the earnings of the asset management companies through higher assets under management or performance fees.</p>
+        </div>
+      </div>
+      <div class="slide c2 " role="group" aria-roledescription="slide" aria-labelledby="s3">
+        <span class="badge" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></svg></span>
+        <div class="txt">
+          <h2 id="s3">Internal Rate of Return</h2>
+          <p>IRR, or Internal Rate of Return, is a metric used in capital budgeting by asset management companies to evaluate the profitability of investments. It represents the annual rate of growth an investment is expected to generate.</p>
+        </div>
+      </div>
+      <div class="slide c2 dense" role="group" aria-roledescription="slide" aria-labelledby="s4">
+        <span class="badge" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></svg></span>
+        <div class="txt">
+          <h2 id="s4">Internal Rate of Return</h2>
+          <p>In the context of asset management, IRR is used to compare the potential return of investing in different startups or assets, helping to decide where to allocate capital to achieve the highest return.</p><p>It's critical for asset management companies to accurately estimate IRR to make informed investment decisions, maximize returns, and ultimately attract more capital from investors by showcasing a strong performance track record.</p>
+        </div>
+      </div>
+      <div class="slide c3 dense" role="group" aria-roledescription="slide" aria-labelledby="s5">
+        <span class="badge" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h5v16h-5M3 12h11M10 8l4 4-4 4"/></svg></span>
+        <div class="txt">
+          <h2 id="s5">Exit Strategies for Startups</h2>
+          <p>Asset management companies invest in startups with the goal of earning a return on their investment over time.</p><p>They acquire equity stakes in startups, and the investment horizon, often termed as the hold period, can range from a few years to several years, depending on the growth stage of the startup and the planned exit strategy.</p>
+        </div>
+      </div>
+      <div class="slide c3 dense" role="group" aria-roledescription="slide" aria-labelledby="s6">
+        <span class="badge" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h5v16h-5M3 12h11M10 8l4 4-4 4"/></svg></span>
+        <div class="txt">
+          <h2 id="s6">Exit Strategies for Startups</h2>
+          <p>The exit strategy is a plan to sell the equity stake in a startup for a profit, and it's crucial for realizing the return on investment (ROI).</p><p>Common exit strategies include initial public offerings (IPOs), acquisitions by other companies, or sale to other investors. The exit event is where the ROI is actualized, and the funds are returned to the asset management companies and their investors.</p>
+        </div>
+      </div>
+      <div class="slide c3 dense" role="group" aria-roledescription="slide" aria-labelledby="s7">
+        <span class="badge" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h5v16h-5M3 12h11M10 8l4 4-4 4"/></svg></span>
+        <div class="txt">
+          <h2 id="s7">Exit Strategies for Startups</h2>
+          <p>ROI is calculated by evaluating the value of the equity stake at the time of exit compared to the initial investment amount. ROI does not count how long the money was invested. IRR does.</p><p>The longer the hold period, the more growth and hence potential return an asset management company might expect, but also the more risk they take on.</p>
+        </div>
+      </div>
+      <div class="slide c3 dense" role="group" aria-roledescription="slide" aria-labelledby="s8">
+        <span class="badge" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h5v16h-5M3 12h11M10 8l4 4-4 4"/></svg></span>
+        <div class="txt">
+          <h2 id="s8">Exit Strategies for Startups</h2>
+          <p>After the hold period, and upon reaching the exit event, asset management companies distribute the returns to their investors, after deducting any fees and expenses.</p><p>The success of the exit, and thus the ROI, heavily influences the asset management company's reputation and ability to attract further investments for future ventures.</p>
+        </div>
+      </div>
+      <div class="slide c4 dense" role="group" aria-roledescription="slide" aria-labelledby="s9">
+        <span class="badge" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h5v16h-5M3 12h11M10 8l4 4-4 4"/></svg></span>
+        <div class="txt">
+          <h2 id="s9">Exit Strategies</h2>
+          <p>Here are some common exit strategies along with what they might look like for startups that asset managers invest in:</p><ol><li><strong>Acquisition:</strong> A startup might aim to get acquired by a larger corporation. This is one of the most common exit strategies. The asset manager may facilitate negotiations and help find potential acquirers, often from within the startup's industry.</li></ol>
+        </div>
+      </div>
+      <div class="slide c4 " role="group" aria-roledescription="slide" aria-labelledby="s10">
+        <span class="badge" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h5v16h-5M3 12h11M10 8l4 4-4 4"/></svg></span>
+        <div class="txt">
+          <h2 id="s10">Exit Strategies</h2>
+          <ol start="2"><li><strong>Merger:</strong> Merging with another company is an alternative way to exit. This could be a strategic move to combine resources, technology, or market share. Asset managers can assist in identifying suitable merger partners and managing the process.</li></ol>
+        </div>
+      </div>
+      <div class="slide c4 " role="group" aria-roledescription="slide" aria-labelledby="s11">
+        <span class="badge" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h5v16h-5M3 12h11M10 8l4 4-4 4"/></svg></span>
+        <div class="txt">
+          <h2 id="s11">Exit Strategies</h2>
+          <ol start="3"><li><strong>Initial Public Offering (IPO):</strong> Going public through an IPO is a high-profile exit strategy. It often results in substantial financial gain, but it's complex and costly. Asset managers can guide the startup through the regulatory landscape, ensuring that it meets the necessary criteria.</li></ol>
+        </div>
+      </div>
+      <div class="slide c4 " role="group" aria-roledescription="slide" aria-labelledby="s12">
+        <span class="badge" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h5v16h-5M3 12h11M10 8l4 4-4 4"/></svg></span>
+        <div class="txt">
+          <h2 id="s12">Exit Strategies</h2>
+          <ol start="4"><li><strong>Secondary Sale:</strong> The asset manager or the founders might sell their shares to another private investor. This strategy provides liquidity to the investors while allowing the company to continue operating independently.</li></ol>
+        </div>
+      </div>
+      <div class="slide c4 " role="group" aria-roledescription="slide" aria-labelledby="s13">
+        <span class="badge" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h5v16h-5M3 12h11M10 8l4 4-4 4"/></svg></span>
+        <div class="txt">
+          <h2 id="s13">Exit Strategies</h2>
+          <ol start="5"><li><strong>Management Buyout (MBO):</strong> In an MBO, the company's management team purchases the assets and operations, taking over ownership of the company. Asset managers can assist in structuring the deal and arranging the necessary financing.</li></ol>
+        </div>
+      </div>
+      <div class="slide c4 " role="group" aria-roledescription="slide" aria-labelledby="s14">
+        <span class="badge" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h5v16h-5M3 12h11M10 8l4 4-4 4"/></svg></span>
+        <div class="txt">
+          <h2 id="s14">Exit Strategies</h2>
+          <ol start="6"><li><strong>Earn-Out:</strong> This is a more complex exit where part of the sale price is determined by future earnings. Asset managers might help in structuring a fair earn-out agreement that protects the interests of both the startup and the investors.</li></ol>
+        </div>
+      </div>
+      <div class="slide c4 " role="group" aria-roledescription="slide" aria-labelledby="s15">
+        <span class="badge" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h5v16h-5M3 12h11M10 8l4 4-4 4"/></svg></span>
+        <div class="txt">
+          <h2 id="s15">Exit Strategies</h2>
+          <p>The preparation for these exit strategies often starts early in the startup's lifecycle, well before the actual exit occurs.</p><p>Asset managers play a critical role in preparing the startup for an exit by helping to professionalize the business, improve financial reporting, streamline operations, and build a strong management team, among other things.</p>
+        </div>
+      </div>
+      <div class="slide c4 " role="group" aria-roledescription="slide" aria-labelledby="s16">
+        <span class="badge" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h5v16h-5M3 12h11M10 8l4 4-4 4"/></svg></span>
+        <div class="txt">
+          <h2 id="s16">Exit Strategies</h2>
+          <p>Moreover, they also help in identifying the right time and the right method for exit to maximize the return on investment.</p>
+        </div>
+      </div>
+      <div class="slide c6 dense" role="group" aria-roledescription="slide" aria-labelledby="s17">
+        <span class="badge" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8.5" cy="12" r="5.5"/><circle cx="15.5" cy="12" r="5.5"/></svg></span>
+        <div class="txt">
+          <h2 id="s17">Consolidation</h2>
+          <p>Consolidation is similar to a roll-up (buying many small companies in one sector and joining them together) but may happen in a less fragmented industry or on a larger scale.</p><p>It involves merging with or acquiring other companies in the same sector to create a single, larger entity, often to achieve economies of scale, diversify product offerings, or expand geographic reach.</p>
+        </div>
+      </div>
+      <div class="slide c6 tight" role="group" aria-roledescription="slide" aria-labelledby="s18">
+        <span class="badge" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8.5" cy="12" r="5.5"/><circle cx="15.5" cy="12" r="5.5"/></svg></span>
+        <div class="txt">
+          <h2 id="s18">Consolidation</h2>
+          <p><strong>For Startups and Asset Managers:</strong> In a consolidation scenario, asset managers might work with the startup to identify potential merger or acquisition partners, negotiate terms, and execute the transactions.</p><p>Post-consolidation, the startup's investors could exit by selling their stakes, or they might obtain shares in the newly formed entity, which could offer a path to liquidity through a later public offering or sale.</p>
+        </div>
+      </div>
+      <div class="slide c6 dense" role="group" aria-roledescription="slide" aria-labelledby="s19">
+        <span class="badge" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8.5" cy="12" r="5.5"/><circle cx="15.5" cy="12" r="5.5"/></svg></span>
+        <div class="txt">
+          <h2 id="s19">Consolidation</h2>
+          <p>Both roll-up and consolidation strategies are complex and require a significant amount of planning, negotiation, and execution skill.</p><p>Asset managers play a crucial role in these processes, bringing financial resources, industry contacts, and transaction expertise to the table to help ensure a successful outcome.</p>
+        </div>
+      </div>
+    </div>
+    <div class="bar">
+      <button class="nav ghost" id="back" type="button" aria-label="Back to the previous slide">Back</button>
+      <button class="nav" id="next" type="button" aria-label="Next slide">Next</button>
+    </div>
+    <div class="sr" id="live" role="status" aria-live="polite"></div>
+  </div>
+</div>
+<script>
+(function(){
+  "use strict";
+  var slides = Array.prototype.slice.call(document.querySelectorAll(".slide"));
+  var el = {
+    frame:document.getElementById("frame"), segs:document.getElementById("segs"),
+    back:document.getElementById("back"), next:document.getElementById("next"),
+    live:document.getElementById("live")
+  };
+  var i = 0;
+
+  function render(announce){
+    slides.forEach(function(s, k){
+      var cur = (k === i);
+      s.classList.toggle("cur", cur);
+      s.setAttribute("aria-hidden", cur ? "false" : "true");
+    });
+    var h = "";
+    for(var k=0;k<slides.length;k++) h += "<i class='" + (k<i?"on":k===i?"here":"") + "'></i>";
+    el.segs.innerHTML = h;
+    el.back.disabled = (i === 0);
+    el.next.disabled = (i === slides.length-1);
+    /* Tell screen readers what is now showing: the slide text, no added words. */
+    if(announce) el.live.textContent = slides[i].querySelector(".txt").textContent.replace(/\s+/g, " ").trim();
+  }
+
+  function go(d){
+    var n = i + d;
+    if(n < 0 || n >= slides.length) return;
+    i = n; render(true);
+    /* Keep focus on the button pressed; if it just became disabled, move to the other one. */
+    var a = document.activeElement;
+    if(a === el.next && el.next.disabled) el.back.focus();
+    else if(a === el.back && el.back.disabled) el.next.focus();
+    else if(a !== el.next && a !== el.back) el.frame.focus();
+  }
+  el.back.addEventListener("click", function(){ go(-1); });
+  el.next.addEventListener("click", function(){ go(1); });
+
+  document.addEventListener("keydown", function(e){
+    var t = e.target && e.target.tagName;
+    if(t === "INPUT" || t === "TEXTAREA" || t === "SELECT") return;
+    if(e.key === "ArrowRight"){ e.preventDefault(); go(1); }
+    else if(e.key === "ArrowLeft"){ e.preventDefault(); go(-1); }
+  });
+  var tx = null, ty = null;
+  document.addEventListener("touchstart", function(e){
+    tx = e.touches[0].clientX; ty = e.touches[0].clientY;
+  }, {passive:true});
+  document.addEventListener("touchend", function(e){
+    if(tx === null) return;
+    var dx = e.changedTouches[0].clientX - tx;
+    var dy = e.changedTouches[0].clientY - ty;
+    if(Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy) * 1.5) go(dx < 0 ? 1 : -1);
+    tx = null; ty = null;
+  }, {passive:true});
+
+  /* Scale the fixed 960 x 540 stage down to fit the window, never up. */
+  var stage = document.getElementById("stage");
+  function fit(){
+    if(window.matchMedia("(max-width:599px)").matches){ stage.style.transform = ""; return; }
+    var sc = Math.min(window.innerWidth / 960, window.innerHeight / 540, 1);
+    stage.style.transform = "scale(" + sc + ")";
+  }
+  window.addEventListener("resize", fit);
+
+  render(false);
+  fit();
+
+  /* QA hook */
+  window.__ex = {
+    goto:function(n){ if(!Number.isInteger(n) || n < 0 || n >= slides.length) return false; i = n; render(false); return true; },
+    slides:slides.length,
+    state:function(){ return { i:i }; }
+  };
+})();
+</script>
+</body>
+</html>
